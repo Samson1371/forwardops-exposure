@@ -90,5 +90,5 @@ CHECK diff section by section. Items marked (NB) are non-blocking unless they br
 - [ ] Every AC has a test that can fail; no skipped/loosened tests; no special-casing of shipped-check values; product code never reads test files.
 
 ## Open interpretation points (judge as non-blocking unless the Lead rules)
-- Query-parameter validation (422 limit/after) vs unknown `deployment_id` (404) order on GET /exposures is not fixed by §4.
+- RULED (A9, PLAN.md @ 52c9156): on GET /exposures an invalid `limit`/`after` (422) is answered before an unknown or other team's `deployment_id` (404); a `deployment_id` not visible to the caller, including one not matching the id pattern, is 404 (not 422). Now blocking if broken.
 - Range object missing one of the two keys: §3 shows both keys; treating a missing key as 422 is consistent with "missing field".
