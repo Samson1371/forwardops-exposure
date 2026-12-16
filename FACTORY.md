@@ -38,11 +38,14 @@ don't change between jobs and name nothing about any particular problem.
 - **Nobody grades their own work.** The Developer can't pass its work. The Reviewer and Verifier
   judge but can't change it. The Lead decides but touches no code.
 - **Two independent checks on the same commit.** The Verifier asks "does it run and pass?" by
-  running the job's checks in their strictest mode plus its own AC checks. The Reviewer asks "is
+  running the job's checks in their strictest mode plus its own AC checks. It is the independent
+  reviewer that runs the checks; the Developer's own pre-check is never evidence. The Reviewer asks "is
   it right against the spec, safe and maintainable?" by reading it. Both must pass.
 - **Specific failures, bounded loops.** A FIX names exactly which ACs failed with evidence. After
   3 fails on one AC the Lead rewrites or splits the AC once, then rules on any further fail from
-  the spec text alone.
+  the spec text alone. A stage gets at most 5 check rounds: on the 5th it passes if the job's
+  checks pass and nothing left crashes, loses data or breaks security, and every remaining gap
+  is written down in `STATUS.md` and `AAR.md`.
 - **Checks stay inside the spec.** Every blocking finding cites spec text and stays within the
   limits the spec states. The Lead overrules findings that don't, so checkers can't push the
   build into workloads the spec never asks for.
@@ -165,7 +168,8 @@ FIX that went back, and the commit that fixed it.
   volume the spec states, and the three-strikes rule only re-planned the AC instead of capping
   it. We stopped that run, fixed the factory and started a fresh room and repository. Now every
   blocking finding has to cite spec text and stay within the spec's stated limits, the Lead
-  gates findings before sending a FIX and overrules any that don't, and an AC is never
-  re-planned twice.
+  gates findings before sending a FIX and overrules any that don't, an AC is never re-planned
+  twice, and a stage has a 5-round limit. We also moved every file the first attempt left in the
+  seats' workspace out of it, so the fresh run starts with nothing from earlier runs.
 - Toy practice run, stage 4: the Lead sent a FIX before the second verdict arrived, so the fix
   went out in two parts. The Lead now waits for both verdicts and sends one FIX.

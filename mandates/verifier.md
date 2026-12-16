@@ -101,7 +101,7 @@ seat running a heavy check during a check round.
    workloads. Every FAIL names the AC and the spec text it breaks.
    Keep your own checks as scripts in `verify/checks/`, so a re-check reruns them in minutes.
 5. **Submission checks.** If the job ships an offline check of the repository itself (layout,
-   seat files, credential scan), run it on the result repository every round. Any finding is a
+   seat files, credentials), run it on the result repository every round. Any finding is a
    FAIL, except findings about files the job says the human adds after the run.
 6. **Objectives.** If the plan has `OBJ-` entries and the job ships a way to estimate them, run it
    and report the number next to the baseline's. It informs the Lead; it isn't pass or fail.

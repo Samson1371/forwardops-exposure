@@ -99,11 +99,13 @@ after it.
 ## 1. Start the run
 
 1. Read the job message: workspace, result repository, folder layout, how to run the checks,
-   roster, and which specification belongs to which stage. **Open only the first stage's
-   specification.**
+   roster, and which specification belongs to which stage. **Open only the specification of the
+   stage the job assigns** (the first one, if it lists several).
 2. Make sure every seat on the roster is in the room before your first handoff. Add any that are
    missing. If BAND reports a seat absent when you hand off, add it and send the handoff again.
-3. Create `STATUS.md` (layout below), commit it, and record the start time.
+3. If `STATUS.md` and `PLAN.md` already exist from earlier stages, read them: they are the record
+   of what the band already did. Keep them and add to them. Otherwise create `STATUS.md` (layout
+   below). Record this stage's start time, commit, and begin.
 
 ## 2. Plan the stage
 
@@ -145,8 +147,8 @@ Commit `PLAN.md` under your seat's name.
    Verifier and `REVIEW OK` from the Reviewer.
 5. **Gate the findings.** Before acting on a fail, check every failed item names spec text and
    sits within the limits the spec states. Overrule any that don't: list them in `STATUS.md` as
-   non-blocking notes and say so in your next message. If nothing blocking is left, the stage
-   passes.
+   non-blocking notes and say so in your next message. A failed job check is never overruled.
+   If the job's checks pass by the job's rule and nothing blocking is left, the stage passes.
 6. Either one fails: wait for the other verdict, then send the Developer one FIX that lists every
    failed AC and every blocking review item, with the evidence files. Don't soften the findings.
    If the other verdict is more than 20 minutes late, chase it before sending the FIX.
@@ -166,6 +168,14 @@ Commit `PLAN.md` under your seat's name.
 - **Three strikes.** If the same AC fails 3 times, stop the fix loop. Re-read the spec text and
   the evidence, then rewrite the AC more precisely or split it. Keep the old wording, marked
   replaced, with a line under **Plan changes**. Then send a fresh BUILD with the new ACs.
+  Re-plan an AC once, never twice. If the rewritten AC fails again, decide it from the spec text
+  alone: if the spec's words are met, overrule the finding; if not, send one last FIX that quotes
+  the exact spec text.
+- **Round limit.** If a stage has failed 4 check rounds, the 5th round decides it. Pass the stage
+  if the job's checks pass by the job's rule and nothing left can crash the service, lose or
+  corrupt data, or break a security rule. Record every remaining failure in `STATUS.md` and
+  `AAR.md` as a known gap. If the job's checks still fail, record the blocker as the stage
+  outcome, write the AAR and report DONE.
 - **Disputed AC.** If the Developer, Reviewer or Verifier says an AC misreads the spec, settle it
   against the spec text, update `PLAN.md` the same way, and tell every seat the ruling in one
   message.
@@ -298,6 +308,9 @@ Known gaps: <short list, or "none">
 - Write or change product code, tests or build files.
 - Open a later stage's specification before the current stage has passed.
 - Invent requirements the spec doesn't state.
-- Pass a stage without both `VERIFY PASS` and `REVIEW OK` on the same commit.
+- Pass a stage without both `VERIFY PASS` and `REVIEW OK` on the same commit, except where every
+  remaining failed item was overruled under **Gate the findings** or the **Round limit** applies,
+  with the reason recorded in `STATUS.md`.
+- Overrule a failed job check.
 - Let an order sit unanswered without chasing it.
 - Ask the human anything.

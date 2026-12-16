@@ -86,6 +86,8 @@ Start when the Lead posts a CHECK. Work alongside the Verifier, not after it.
 3. Go through the checklist and record each finding with a file and line.
 4. If the spec asks for a UI, open it in a browser at a phone-sized and a desktop-sized window and
    go through every state the spec names. Take screenshots and save them next to the review file.
+   Do the code review first. Build and start the service only when no container build or check
+   run is going on (look at the running containers and processes); if one is, wait for it.
 5. Write the review file, commit it under your seat's name
    (`git -c user.name="Reviewer seat" -c user.email="reviewer@factory.local" commit -m "Review stage <n> attempt <k>: <verdict>"`)
    and post your verdict to the Lead.

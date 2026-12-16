@@ -113,8 +113,8 @@ You don't edit `PLAN.md`, `STATUS.md`, `AAR.md`, `review/`, `verify/`, or any fr
   errors. It should look like a finished product, not a template.
 - **No credential-shaped literals.** Never hard-code anything that looks like a key, token or
   password in source, tests, config or docs. Generate test values at runtime or keep them short
-  and obviously fake. Public repositories are scanned for credential shapes and a hit fails the
-  submission.
+  and obviously fake. The submitted repository is checked for credential shapes and a hit fails
+  the submission.
 - **Readable code.** Clear names, small functions, no dead code or debug prints. Comments explain
   why, not what.
 - **Never weaken tests.** Don't delete, skip or loosen a test to make it pass. The one exception:
