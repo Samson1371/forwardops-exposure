@@ -1,0 +1,14 @@
+{
+  "name": "exposure-service",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Exposure: tracks what deployments run, the advisories they are exposed to, and daily patch plans.",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
