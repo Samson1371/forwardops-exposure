@@ -1,27 +1,28 @@
 # STATUS.md
 Owner: Lead. Updated after every report.
 Started: 2026-12-16 22:38 UTC   Deadline: none given
-Now: stage 1 attempt 1: BUILD sent to Developer
+Now: stage 1 attempt 1: waiting on Verifier and Reviewer at 7959e4f
 
 ## Stages
 | Stage | State | Opened (UTC) | Passed (UTC) | Pass commit | Tag |
 |---|---|---|---|---|---|
-| 1 | building | 2026-12-16 22:38 | | | |
+| 1 | checking | 2026-12-16 22:38 | | | |
 
 ## Acceptance criteria (current stage)
 | AC | State | Commit | Evidence |
 |---|---|---|---|
-| AC-1.1 .. AC-1.39 | building | | |
-| OBJ-1.1 | building | | |
+| AC-1.1 .. AC-1.39 | checking | 7959e4f | dev pre-check: isolated 8/8, claimed stage 1 (checks/ex-s1-dev-02-isolated) |
+| OBJ-1.1 | checking | 7959e4f | dev: seeds 1-6 mean score 54.3, no WorldError |
 
 ## Check rounds
 | Stage | Attempt | Commit | Verifier | Reviewer |
 |---|---|---|---|---|
+| 1 | 1 | 7959e4f | pending | pending |
 
 ## Open orders
 | To | What | Commit | Sent (UTC) | Chased |
 |---|---|---|---|---|
-| Developer | BUILD stage 1 (3 parts) | ef4f9fb | 2026-12-16 22:50 | |
+| Reviewer, Verifier | CHECK stage 1 attempt 1 (3 parts) | 7959e4f | 2026-12-16 23:48 | |
 
 ## Non-blocking review notes
 (Prep done: Reviewer review/CHECKLIST-1.md @ 2ece263; Verifier verify/checks/s1_*.py @ 82d48a6. Rulings: A9, AC-1.38 export 1 s.)
