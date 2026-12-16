@@ -37,8 +37,9 @@ docker run -d --name exposure-s1-baseline -e PORT=8081 -e EXPOSURE_POLICY=baseli
 include the plan day. For every released version newer than the one running, it adds the
 expected weight of the open exposures that version closes and subtracts the expected
 weight of advisories the version would newly expose, each summed over the days until the
-deployment's next window (fewer windows means a longer wait, so more value in fixing now).
-Not-yet-exploited advisories count with their published likelihood. It keeps the best
+deployment's next window plus a 14-day look-ahead (so rare windows and exposures nearing
+fix-by, where the weight grows x5, rank higher). Not-yet-exploited advisories count part of
+the x10 exploitation multiplier, scaled by their published likelihood. It keeps the best
 version that closes at least one exposure and takes candidates by value, highest first,
 up to `slots`, so a plan is short only when no legal upgrade would close anything.
 

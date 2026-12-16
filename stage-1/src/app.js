@@ -464,7 +464,8 @@ class App {
   }
 
   authenticate(header) {
-    if (typeof header !== 'string' || !header.startsWith('Bearer ')) return null;
+    // The auth scheme name is case-insensitive (RFC 7235); the token is matched exactly.
+    if (typeof header !== 'string' || !/^bearer /i.test(header)) return null;
     const token = header.slice('Bearer '.length);
     if (token.length === 0) return null;
     return this.state.callerForToken(token) || null;

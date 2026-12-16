@@ -5,6 +5,13 @@ const { insideAnyRange } = require('./versions');
 
 const POLICIES = ['weighted', 'baseline'];
 
+// An unfixed exposure keeps costing beyond the next window when slots are scarce, so the
+// weighted policy values each fix over the wait for the next window plus this many days.
+const LOOKAHEAD_DAYS = 14;
+// Share of the exploitation multiplier (x10) counted in advance for an advisory that is not
+// exploited yet, scaled by its likelihood (per mille).
+const UNEXPLOITED_LIKELIHOOD_WEIGHT = 3;
+
 /**
  * For one package: its released versions, its advisories, and which versions each advisory
  * covers. Releases and advisories only ever grow, so their counts identify the content.
@@ -75,13 +82,13 @@ function daysToNextWindow(windows, day) {
 }
 
 /**
- * Expected weight of an exposure summed over the days it stays open if it is not fixed
- * now. Not-yet-exploited advisories count with their published likelihood of exploitation.
+ * Expected weight of an exposure summed over `horizon` days from `day`, including the x5
+ * once it passes fix-by. Not-yet-exploited advisories count part of the x10 by likelihood.
  */
 function delayCost(criticality, advisory, fixBy, day, horizon) {
   let total = 0;
   const exploitedMultiplier = 10;
-  const unexploitedMultiplier = 1 + 9 * (advisory.likelihood / 1000);
+  const unexploitedMultiplier = 1 + UNEXPLOITED_LIKELIHOOD_WEIGHT * (advisory.likelihood / 1000);
   for (let t = day; t < day + horizon; t += 1) {
     let w = criticality * advisory.severity;
     w *= advisory.exploited_day !== null && advisory.exploited_day <= t
@@ -95,12 +102,13 @@ function delayCost(criticality, advisory, fixBy, day, horizon) {
 /**
  * Improved policy: one candidate per (deployment, package), upgraded to the version that
  * removes the most expected weight net of any exposure the new version would open, valued
- * over the days until the deployment's next window. Candidates are taken by that value.
+ * over the days until the deployment's next window plus LOOKAHEAD_DAYS, so deployments with
+ * rare windows and exposures nearing fix-by rank higher. Candidates are taken by value.
  */
 function weightedPlan(state, day, slots, cache) {
   const candidates = [];
   for (const dep of eligibleDeployments(state, day)) {
-    const horizon = daysToNextWindow(dep.windows, day);
+    const horizon = daysToNextWindow(dep.windows, day) + LOOKAHEAD_DAYS;
     const byPackage = new Map();
     for (const exposure of dep.exposures.values()) {
       if (!byPackage.has(exposure.package)) byPackage.set(exposure.package, []);
@@ -190,4 +198,4 @@ function makePlanner(policyName) {
   };
 }
 
-module.exports = { makePlanner, POLICIES, daysToNextWindow, delayCost };
+module.exports = { makePlanner, POLICIES };
