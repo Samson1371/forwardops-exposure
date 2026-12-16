@@ -69,7 +69,7 @@ CHECK diff section by section. Items marked (NB) are non-blocking unless they br
 - [ ] Plan with slots 1000 at 300 x 30, 600 advisories, 3000 releases: no quadratic+ per-slot recomputation over the whole fleet.
 - [ ] GET /exposures, /summary at full volume: indexed / in-memory, not N queries per row.
 - [ ] Idempotency table growth over 180 days stays bounded in lookup cost (keyed lookup).
-- [ ] Reset / import / export < 10 s at full volume.
+- [ ] Reset / import < 10 s at full volume; GET /_test/export < 1 s at full volume (AC-1.38 as ruled, PLAN.md @ b45270e): export must serialize from memory/indexed state, not rebuild per row.
 
 ## I. State transfer (§13; AC-1.38, A8)
 - [ ] Export holds everything listed in §13 (teams, deployments + change history, tokens current + ever-held, releases, advisories, scans, exposures incl. closed? at least open with opened_day/fix_by, plans, highest day, idempotency records).
