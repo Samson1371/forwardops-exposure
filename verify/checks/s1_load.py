@@ -207,7 +207,7 @@ def main():
     # export / import / reset timings at volume
     snap = ctx.snapshot()
     r = c.call("GET", "/_test/export", timeout=30)
-    rec.ok("AC-1.38", "export at volume within 10 s", r.status == 200 and r.ms < 10000, "<10000 ms",
+    rec.ok("AC-1.38", "export at volume within 1 s", r.status == 200 and r.ms < 1000, "<1000 ms",
            f"{r.status} {r.ms:.0f} ms, {len(r.text)} bytes")
     doc = r.text
     other = Ctx(c)

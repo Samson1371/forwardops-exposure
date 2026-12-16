@@ -1576,7 +1576,7 @@ def g_export(c, rec, a):
     if r.status != 200 or r.body is None:
         return
     doc_text = r.text
-    rec.ok("AC-1.38", "export within 10 s", r.ms < 10000, "<10 s", f"{r.ms:.0f} ms")
+    rec.ok("AC-1.38", "export within 1 s", r.ms < 1000, "<1 s", f"{r.ms:.0f} ms")
     for desc, raw in tamper_variants(r.body):
         rr = c.call("POST", "/_test/import", raw=raw, timeout=15)
         rec.expect("AC-1.38", f"import of tampered doc ({desc}) -> 422", rr, 422, "validation_failed")
