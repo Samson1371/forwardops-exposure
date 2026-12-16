@@ -89,5 +89,7 @@ None (first stage).
 - **A7** Tokens in reset and POST /tokens are any non-empty strings.
 - **A8** "A document the service did not produce" is enforced with an integrity check over the export (e.g. a checksum/MAC field); any edit → 422.
 
+- **A9** (ruling, 2026-12-16) `GET /exposures` query parameters: `limit`/`after` validity (422) is checked before `deployment_id` existence/ownership (404). Query parameters are not "ids in the path" (§4), so their format is part of the request check and the deployment lookup is "the state the request needs". A `deployment_id` value that is not a known deployment visible to the caller (including one that does not match the id pattern) is 404 not_found; §9 names 422 only for `limit` and `after`.
+
 ### Plan changes
-None yet.
+- 2026-12-16: A9 added after a Reviewer question on error order for GET /exposures. AC-1.19 and AC-1.32 wording unchanged; A9 fixes the order between their errors.
