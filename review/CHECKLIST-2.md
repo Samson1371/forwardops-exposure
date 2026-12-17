@@ -48,8 +48,8 @@ Validation applies to release, yank, scan entry and range bounds (range bounds i
 advisory's ecosystem).
 - [ ] plain: unchanged `MAJOR.MINOR.PATCH` (AC-2.7).
 - [ ] wren valid: `1.4.0`, `1.4.0-rc.2`, `1.4.0+exp.7`, `1.4.0-rc.2+exp.7`, `1.0.0-0`,
-      `1.0.0-a-b`, `1.0.0--`, `1.0.0+001` (build ids may have leading zeros), `1.0.0-x.7z.092x`?
-      (`092x` alnum, allowed).
+      `1.0.0-a-b`, `1.0.0--`, `1.0.0+001` (build ids may have leading zeros), `1.0.0-x.7z.092x`
+      (`092x` is alphanumeric, so allowed).
       Invalid: `1.0.0-01` (numeric pre-release id with leading zero), `1.0.0-`, `1.0.0+`,
       `1.0.0-a..b`, `1.0.0-a.`, `1.0.0+a+b`, `1.0.0-a_b`, `01.0.0`, `1.0`, `1.0.0.0`,
       `1.0.0-1234567890` (numeric id > 9 digits).
@@ -71,8 +71,8 @@ Read the comparator for each ecosystem against these order tables (oldest first;
       one". `1.0.0-alpha` < `1.0.0-alpha.beta` < `1.0.0-alpha.1` < `1.0.0-alpha.2` <
       `1.0.0-alpha.10` < `1.0.0-beta` < `1.0.0-rc.1` < `1.0.0` = `1.0.0+build.5` < `1.0.1-0`.
       Alnum ids compare as strings code point by code point: `1.0.0-RC` < `1.0.0-rc`;
-      `1.0.0-a-1` vs `1.0.0-a1`: `-` (0x2D) < `1` (0x31). Prefix rule: `-a` < `-a.0` < `-a.b`?
-      (`0` numeric is newer than `b` alnum, so `-a.b` < `-a.0`). Numbers compared as numbers
+      `1.0.0-a-1` vs `1.0.0-a1`: `-` (0x2D) < `1` (0x31). Prefix rule plus numeric-newer-than-alnum:
+      `1.0.0-a` < `1.0.0-a.b` < `1.0.0-a.0`. Numbers compared as numbers
       (`rc.10` > `rc.9`). Build metadata never participates, including in the "same version"
       checks.
 - [ ] heron: `1!0.1` > `99.0`; `2.0` = `2.0.0` = `0!2.0` = `2`; `2.0.dev1` < `2.0a0` <
@@ -141,8 +141,8 @@ Read the comparator for each ecosystem against these order tables (oldest first;
 ## G. Freezes (AC-2.23, AC-2.24; A12, A13, A15)
 - [ ] Route `POST /freezes`, roles `['team','ops']`; feed/scanner 403; `Idempotency-Key` required.
 - [ ] Body `{deployment_id, from, until, day}`: strict ints (bool/float/string rejected),
-      `from >= day`, `until >= from`, >= 0 -> 422; `deployment_id` id pattern? (A12: unknown ->
-      404 in the state phase, after stale_time; another team's to a team -> 404, not 403).
+      `from >= day`, `until >= from`, >= 0, else 422. A12: an unknown `deployment_id` -> 404 in
+      the state phase, after stale_time; another team's to a team -> 404, not 403.
       `deployment_id` is in the body, not the path, so 404 comes after body/key/stale (A12).
 - [ ] 201 `{"freeze":{deployment_id, from, until, day}}`.
 - [ ] Frozen check covers every freeze of the deployment (overlaps all count), independent of
