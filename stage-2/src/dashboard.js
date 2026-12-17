@@ -100,6 +100,13 @@ const SCRIPT = `
     statusLine.textContent = '';
   }
 
+  // An empty token is not the ops token: say so, and drop any read still in flight.
+  function refuseEmptyToken() {
+    sequence += 1;
+    setBusy(false);
+    showError('Enter the ops token to see the fleet.');
+  }
+
   function showNotice(message) {
     noticeBox.textContent = message;
     noticeBox.hidden = false;
@@ -218,7 +225,7 @@ const SCRIPT = `
     event.preventDefault();
     var token = tokenInput.value;
     if (token === '') {
-      showError('Enter the ops token to see the fleet.');
+      refuseEmptyToken();
       return;
     }
     load(token);
@@ -227,7 +234,7 @@ const SCRIPT = `
   refreshButton.addEventListener('click', function () {
     var token = activeToken !== null ? activeToken : tokenInput.value;
     if (token === '') {
-      showError('Enter the ops token to see the fleet.');
+      refuseEmptyToken();
       return;
     }
     load(token);
@@ -256,11 +263,11 @@ const DASHBOARD_HTML = `<!doctype html>
 <main>
   <section class="panel" aria-labelledby="access-title">
     <h2 id="access-title">Sign in</h2>
-    <form id="access" class="access" autocomplete="off">
+    <form id="access" class="access" autocomplete="off" novalidate>
       <div class="field">
         <label for="token">Ops token</label>
         <input id="token" name="token" type="text" data-testid="dashboard-token" spellcheck="false"
-               autocapitalize="off" autocomplete="off" aria-describedby="token-help" required>
+               autocapitalize="off" autocomplete="off" aria-describedby="token-help">
         <span id="token-help" class="sr-only">The token operations uses for the Exposure API.</span>
       </div>
       <button id="open" type="submit" data-testid="dashboard-open">Open</button>
