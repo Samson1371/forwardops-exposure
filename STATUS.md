@@ -1,7 +1,7 @@
 # STATUS.md
 Owner: Lead. Updated after every report.
 Started: 2026-12-16 22:38 UTC (stage 1 job); stage 2 job 2026-12-17 04:32 UTC   Deadline: none given
-Now: stage 2 attempt 2: waiting on Verifier and Reviewer at aee8174
+Now: stage 2 attempt 2: REVIEW OK at aee8174; waiting on Verifier
 
 ## Stages
 | Stage | State | Opened (UTC) | Passed (UTC) | Pass commit | Tag |
@@ -24,7 +24,7 @@ Now: stage 2 attempt 2: waiting on Verifier and Reviewer at aee8174
 | 1 | 1 | 7959e4f | PASS (verify/VERIFY-1-1.md: 8/8 isolated, 771/771 own, OBJ mean 53.0) | CHANGES (R1 crash on malformed target; review/REVIEW-1-1.md) |
 | 1 | 2 | c53f4fc | PASS (verify/VERIFY-1-2.md: 8/8 isolated, 834/834 own, OBJ mean 53.0) | OK (review/REVIEW-1-2.md) |
 | 2 | 1 | b4916ba | FAIL (AC-2.29 empty token shows no error; all else PASS: 8/8+12/12 isolated, 605+830 own rows, OBJ mean 60.7 min 53.4; verify/VERIFY-2-1.md @ 881cac0) | CHANGES (R1 empty token: `required` blocks submit, error hidden, fleet stays shown; AC-2.29; review/REVIEW-2-1.md @ ded92e0) |
-| 2 | 2 | aee8174 | pending | pending |
+| 2 | 2 | aee8174 | pending | OK (R1 fixed; review/REVIEW-2-2.md @ 394bb9e) |
 
 ## Open orders
 | To | What | Commit | Sent (UTC) | Chased |
@@ -33,7 +33,7 @@ Now: stage 2 attempt 2: waiting on Verifier and Reviewer at aee8174
 | Reviewer | CHECK stage 2 attempt 1: REVIEW CHANGES (ded92e0) | b4916ba | 2026-12-17 05:42 | closed |
 | Verifier | CHECK stage 2 attempt 1: VERIFY FAIL (881cac0) | b4916ba | 2026-12-17 05:42 | closed |
 | Developer | FIX stage 2 attempt 1: READY FOR CHECK aee8174 | b4916ba | 2026-12-17 06:07 | closed |
-| Reviewer | CHECK stage 2 attempt 2 | aee8174 | 2026-12-17 06:12 | |
+| Reviewer | CHECK stage 2 attempt 2: REVIEW OK (394bb9e) | aee8174 | 2026-12-17 06:12 | closed |
 | Verifier | CHECK stage 2 attempt 2 | aee8174 | 2026-12-17 06:12 | |
 | Reviewer | PREP stage 2 checklist: DONE a9c8161 (review/CHECKLIST-2.md) | a84b6a9 | 2026-12-17 04:45 | closed |
 | Verifier | PREP stage 2 own checks: DONE 33807e4 (verify/checks/s2_*) | a84b6a9 | 2026-12-17 04:45 | closed |
