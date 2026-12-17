@@ -42,7 +42,7 @@ test('exposure opens by scan and by publication, with fix_by by severity (AC-1.2
     assert.deepEqual(list.map((e) => [e.advisory_id, e.opened_day, e.fix_by]),
       [['A39', 2, 182], ['A40', 2, 92], ['A70', 2, 32], ['A90', 2, 9]]);
     assert.deepEqual(list[0], {
-      deployment_id: 'd1', advisory_id: 'A39', package: 'libz', version: '1.0.0',
+      deployment_id: 'd1', advisory_id: 'A39', ecosystem: 'plain', package: 'libz', version: '1.0.0',
       opened_day: 2, fix_by: 182, exploited: false, overdue: false,
     });
     // A scan into a range opens with the scan day.

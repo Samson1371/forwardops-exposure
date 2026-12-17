@@ -75,7 +75,7 @@ test('releases, versions and duplicates (AC-1.14, AC-1.24)', async () => {
   try {
     const ok = await svc.post('/releases', T.feed, { package: 'libz', version: '1.10.0', day: 0 });
     assert.equal(ok.status, 201);
-    assert.deepEqual(ok.body, { release: { package: 'libz', version: '1.10.0', day: 0 } });
+    assert.deepEqual(ok.body, { release: { ecosystem: 'plain', package: 'libz', version: '1.10.0', day: 0 } });
     assertError(await svc.post('/releases', T.feed, { package: 'libz', version: '1.10.0', day: 1 }), 409, 'already_released');
     for (const version of ['1.0', '01.0.0', '1.0.0.0', 'v1.0.0', ' 1.0.0', '1.0.0-rc', '1234567890.0.0', '-1.0.0', 100]) {
       assertError(await svc.post('/releases', T.feed, { package: 'libz', version, day: 1 }), 422, 'validation_failed');
@@ -116,7 +116,7 @@ test('advisories: publish, read, exploited, validation (AC-1.15, AC-1.25..1.27)'
     const res = await svc.post('/advisories', T.feed, body);
     assert.equal(res.status, 201);
     const expected = {
-      advisory_id: 'A1', package: 'libz', ranges: [{ introduced: '1.0.0', fixed: '1.2.0' }],
+      advisory_id: 'A1', ecosystem: 'plain', package: 'libz', ranges: [{ introduced: '1.0.0', fixed: '1.2.0' }],
       severity: 75, likelihood: 120, published_day: 3, exploited_day: null,
     };
     assert.deepEqual(res.body, { advisory: expected });
@@ -166,7 +166,10 @@ test('scans, deployment record and changes (AC-1.1, AC-1.28..1.30)', async () =>
       day: 2, packages: [{ package: 'zlib', version: '1.0.0' }, { package: 'abc', version: '2.0.0' }],
     });
     assert.equal(scan.status, 200);
-    assert.deepEqual(scan.body.deployment.packages, [{ package: 'abc', version: '2.0.0' }, { package: 'zlib', version: '1.0.0' }]);
+    assert.deepEqual(scan.body.deployment.packages, [
+      { ecosystem: 'plain', package: 'abc', version: '2.0.0' },
+      { ecosystem: 'plain', package: 'zlib', version: '1.0.0' },
+    ]);
     assert.equal(scan.body.deployment.last_scan_day, 2);
 
     // Releases, advisories, changes and plans never change what runs.

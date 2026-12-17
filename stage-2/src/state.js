@@ -1,6 +1,6 @@
 'use strict';
 
-const { parseVersion, compareVersions, insideAnyRange } = require('./versions');
+const { compareVersions, insideAnyRange } = require('./versions');
 
 /** Days from opening to fix-by, by advisory severity (spec §9). */
 function fixByOffset(severity) {
@@ -16,6 +16,11 @@ function inWindows(windows, day) {
 
 function teamCaller(teamId) {
   return `team:${teamId}`;
+}
+
+/** A package is its ecosystem and its name together; package names never hold "/". */
+function packageKey(ecosystem, name) {
+  return `${ecosystem}/${name}`;
 }
 
 /** The whole service state. Every method that changes it is deterministic. */
@@ -55,6 +60,7 @@ class State {
         packages: new Map(),
         last_scan_day: null,
         exposures: new Map(),
+        freezes: [],
       });
     }
     this.sortedDeploymentIds = [...this.deployments.keys()].sort(compareStrings);
@@ -80,44 +86,62 @@ class State {
 
   // --- releases -----------------------------------------------------------------------
 
-  isReleased(pkg, versionText) {
-    const entry = this.releases.get(pkg);
-    return entry !== undefined && entry.texts.has(versionText);
+  /** The release that is the same version as `parsed`, however written, or undefined. */
+  findRelease(key, parsed) {
+    const list = this.releasedVersions(key);
+    const at = firstIndexNewerThan(list, parsed);
+    if (at > 0 && compareVersions(list[at - 1].parsed, parsed) === 0) return list[at - 1];
+    return undefined;
   }
 
-  /** Released versions of a package, oldest first, as {text, parsed}. */
-  releasedVersions(pkg) {
-    const entry = this.releases.get(pkg);
+  /** Released versions of a package, oldest first, as {text, parsed, yanked}. */
+  releasedVersions(key) {
+    const entry = this.releases.get(key);
     return entry ? entry.list : [];
   }
 
-  addRelease(pkg, versionText) {
-    let entry = this.releases.get(pkg);
+  addRelease(key, versionText, parsed) {
+    let entry = this.releases.get(key);
     if (!entry) {
-      entry = { texts: new Set(), list: [] };
-      this.releases.set(pkg, entry);
+      entry = { list: [], yanks: 0 };
+      this.releases.set(key, entry);
     }
-    const parsed = parseVersion(versionText);
     const at = firstIndexNewerThan(entry.list, parsed);
-    entry.list.splice(at, 0, { text: versionText, parsed });
-    entry.texts.add(versionText);
+    const release = { text: versionText, parsed, yanked: false };
+    entry.list.splice(at, 0, release);
+    return release;
+  }
+
+  yank(key, release) {
+    release.yanked = true;
+    this.releases.get(key).yanks += 1;
+  }
+
+  /** Changes whenever a package's releases or yanks change; planners cache by it. */
+  releaseStamp(key) {
+    const entry = this.releases.get(key);
+    return entry ? `${entry.list.length}:${entry.yanks}` : '0:0';
   }
 
   // --- advisories ---------------------------------------------------------------------
 
-  advisoriesFor(pkg) {
-    return this.advisoriesByPackage.get(pkg) || [];
+  advisoriesFor(key) {
+    return this.advisoriesByPackage.get(key) || [];
   }
 
-  /** @param advisory {advisory_id, package, ranges (as given), parsedRanges, severity, likelihood} */
+  /**
+   * @param advisory {advisory_id, ecosystem, package, ranges (as given), parsedRanges,
+   *   severity, likelihood}
+   */
   publishAdvisory(advisory, day) {
-    const record = { ...advisory, published_day: day, exploited_day: null };
+    const key = packageKey(advisory.ecosystem, advisory.package);
+    const record = { ...advisory, key, published_day: day, exploited_day: null };
     this.advisories.set(record.advisory_id, record);
-    if (!this.advisoriesByPackage.has(record.package)) this.advisoriesByPackage.set(record.package, []);
-    this.advisoriesByPackage.get(record.package).push(record);
-    for (const depId of this.deploymentsByPackage.get(record.package) || []) {
+    if (!this.advisoriesByPackage.has(key)) this.advisoriesByPackage.set(key, []);
+    this.advisoriesByPackage.get(key).push(record);
+    for (const depId of this.deploymentsByPackage.get(key) || []) {
       const dep = this.deployments.get(depId);
-      const running = dep.packages.get(record.package);
+      const running = dep.packages.get(key);
       if (insideAnyRange(running.parsed, record.parsedRanges)) {
         dep.exposures.set(record.advisory_id, openExposure(dep, record, running.text, day));
       }
@@ -133,20 +157,26 @@ class State {
 
   // --- deployments --------------------------------------------------------------------
 
-  /** Replaces what a deployment runs and moves its exposures to match (spec §9). */
+  /**
+   * Replaces what a deployment runs and moves its exposures to match (spec §9).
+   * @param packages [{ecosystem, package, version (text), parsed}]
+   */
   applyScan(depId, packages, day) {
     const dep = this.deployments.get(depId);
-    for (const pkg of dep.packages.keys()) this.deploymentsByPackage.get(pkg).delete(depId);
+    for (const key of dep.packages.keys()) this.deploymentsByPackage.get(key).delete(depId);
     dep.packages = new Map();
-    for (const { package: pkg, version } of packages) {
-      dep.packages.set(pkg, { text: version, parsed: parseVersion(version) });
-      if (!this.deploymentsByPackage.has(pkg)) this.deploymentsByPackage.set(pkg, new Set());
-      this.deploymentsByPackage.get(pkg).add(depId);
+    for (const entry of packages) {
+      const key = packageKey(entry.ecosystem, entry.package);
+      dep.packages.set(key, {
+        ecosystem: entry.ecosystem, package: entry.package, text: entry.version, parsed: entry.parsed,
+      });
+      if (!this.deploymentsByPackage.has(key)) this.deploymentsByPackage.set(key, new Set());
+      this.deploymentsByPackage.get(key).add(depId);
     }
     dep.last_scan_day = day;
     const exposures = new Map();
-    for (const [pkg, running] of dep.packages) {
-      for (const advisory of this.advisoriesFor(pkg)) {
+    for (const [key, running] of dep.packages) {
+      for (const advisory of this.advisoriesFor(key)) {
         if (!insideAnyRange(running.parsed, advisory.parsedRanges)) continue;
         const continuing = dep.exposures.get(advisory.advisory_id);
         if (continuing) {
@@ -168,6 +198,15 @@ class State {
     return dep;
   }
 
+  addFreeze(depId, from, until) {
+    this.deployments.get(depId).freezes.push({ from, until });
+  }
+
+  /** Whether a plan for `day` may upgrade the deployment: in its windows and not frozen. */
+  isPlannable(dep, day) {
+    return inWindows(dep.windows, day) && !dep.freezes.some((f) => f.from <= day && day <= f.until);
+  }
+
   /** Weight of an open exposure on day `day` with the deployment's current values (§11). */
   weight(dep, exposure, day) {
     const advisory = this.advisories.get(exposure.advisory_id);
@@ -180,13 +219,15 @@ class State {
   // --- views --------------------------------------------------------------------------
 
   deploymentView(dep) {
-    const names = [...dep.packages.keys()].sort(compareStrings);
+    const running = [...dep.packages.values()].sort(
+      (a, b) => compareStrings(a.ecosystem, b.ecosystem) || compareStrings(a.package, b.package),
+    );
     return {
       deployment_id: dep.deployment_id,
       team_id: dep.team_id,
       criticality: dep.criticality,
       windows: dep.windows.slice(),
-      packages: names.map((name) => ({ package: name, version: dep.packages.get(name).text })),
+      packages: running.map((p) => ({ ecosystem: p.ecosystem, package: p.package, version: p.text })),
       last_scan_day: dep.last_scan_day,
     };
   }
@@ -194,6 +235,7 @@ class State {
   advisoryView(record) {
     return {
       advisory_id: record.advisory_id,
+      ecosystem: record.ecosystem,
       package: record.package,
       ranges: record.ranges.map((r) => ({ introduced: r.introduced, fixed: r.fixed })),
       severity: record.severity,
@@ -208,6 +250,7 @@ class State {
     return {
       deployment_id: exposure.deployment_id,
       advisory_id: exposure.advisory_id,
+      ecosystem: exposure.ecosystem,
       package: exposure.package,
       version: exposure.version,
       opened_day: exposure.opened_day,
@@ -244,7 +287,9 @@ function openExposure(dep, advisory, versionText, day) {
   return {
     deployment_id: dep.deployment_id,
     advisory_id: advisory.advisory_id,
+    ecosystem: advisory.ecosystem,
     package: advisory.package,
+    key: advisory.key,
     version: versionText,
     opened_day: day,
     fix_by: day + fixByOffset(advisory.severity),
@@ -270,5 +315,5 @@ function firstIndexNewerThan(list, version) {
 }
 
 module.exports = {
-  State, fixByOffset, inWindows, teamCaller, compareStrings, firstIndexNewerThan,
+  State, fixByOffset, inWindows, teamCaller, packageKey, compareStrings, firstIndexNewerThan,
 };

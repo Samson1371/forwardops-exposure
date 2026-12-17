@@ -13,12 +13,21 @@ function sendJson(res, status, body) {
     res.end();
     return;
   }
-  const text = JSON.stringify(body);
+  sendText(res, status, 'application/json', JSON.stringify(body));
+}
+
+function sendText(res, status, contentType, text) {
   res.writeHead(status, {
-    'Content-Type': 'application/json',
+    'Content-Type': contentType,
     'Content-Length': Buffer.byteLength(text),
   });
   res.end(text);
+}
+
+/** Sends an App result: JSON unless it names its own content type (the dashboard page). */
+function sendResult(res, result) {
+  if (result.contentType) sendText(res, result.status, result.contentType, result.body);
+  else sendJson(res, result.status, result.body);
 }
 
 /**
@@ -78,7 +87,7 @@ function createService({ dataDir, policy }) {
       headers: req.headers,
       rawBody,
     });
-    journal.whenDurable(() => guarded(res, () => sendJson(res, result.status, result.body)));
+    journal.whenDurable(() => guarded(res, () => sendResult(res, result)));
   }
 
   const server = http.createServer((req, res) => {

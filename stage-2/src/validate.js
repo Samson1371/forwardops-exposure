@@ -1,6 +1,6 @@
 'use strict';
 
-const { isVersion, parseVersion, compareVersions } = require('./versions');
+const { isEcosystem, parseVersion, compareVersions } = require('./versions');
 
 const PACKAGE_RE = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const ID_RE = /^[A-Za-z0-9_.:-]{1,64}$/;
@@ -97,9 +97,18 @@ function expectPackage(value, name = 'package') {
   return value;
 }
 
-function expectVersion(value, name = 'version') {
-  if (!isVersion(value)) fail(`${name} must be a version MAJOR.MINOR.PATCH`);
+/** The ecosystem a body names; without one, the package is in `plain`. */
+function expectEcosystem(value) {
+  if (value === undefined) return 'plain';
+  if (!isEcosystem(value)) fail('ecosystem must be one of plain, wren, heron, crane');
   return value;
+}
+
+/** Returns the parsed version, or fails when `value` is not a version of `ecosystem`. */
+function expectVersion(value, ecosystem, name = 'version') {
+  const parsed = parseVersion(ecosystem, value);
+  if (parsed === null) fail(`${name} must be a ${ecosystem} version`);
+  return parsed;
 }
 
 function expectArray(value, name, minLength = 0, maxLength = Infinity) {
@@ -125,13 +134,13 @@ function expectCriticality(value) {
   return expectInt(value, 'criticality', 1, 5);
 }
 
-/** Validates one range and returns its parsed form. */
-function expectRange(value) {
+/** Validates one range of an `ecosystem` advisory and returns its parsed form. */
+function expectRange(value, ecosystem) {
   expectObject(value, 'range', ['introduced', 'fixed']);
   const parsed = {};
   for (const key of ['introduced', 'fixed']) {
     if (value[key] === null) parsed[key] = null;
-    else parsed[key] = parseVersion(expectVersion(value[key], `range.${key}`));
+    else parsed[key] = expectVersion(value[key], ecosystem, `range.${key}`);
   }
   if (parsed.introduced && parsed.fixed && compareVersions(parsed.introduced, parsed.fixed) >= 0) {
     fail('range.introduced must be older than range.fixed');
@@ -152,6 +161,7 @@ module.exports = {
   expectString,
   expectId,
   expectPackage,
+  expectEcosystem,
   expectVersion,
   expectArray,
   expectWindows,

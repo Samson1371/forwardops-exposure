@@ -159,7 +159,7 @@ test('one plan per day; plans change nothing that runs (AC-1.33)', async () => {
     assert.equal(plan.status, 201);
     assert.equal(plan.body.plan.upgrades.length, 1);
     const dep = (await svc.get('/deployments/d', T.ops)).body.deployment;
-    assert.deepEqual(dep.packages, [{ package: 'p', version: '1.0.0' }]);
+    assert.deepEqual(dep.packages, [{ ecosystem: 'plain', package: 'p', version: '1.0.0' }]);
   } finally { await svc.stop(); }
 });
 
@@ -191,17 +191,17 @@ test('baseline picks the oldest closing version; weighted closes more per slot (
   try {
     const plan = (await base.post('/plans', T.ops, { day: 1, slots: 1 })).body.plan;
     // Highest single weight is Q1 (70).
-    assert.deepEqual(plan.upgrades, [{ deployment_id: 'b', package: 'q', version: '2.0.0' }]);
+    assert.deepEqual(plan.upgrades, [{ deployment_id: 'b', ecosystem: 'plain', package: 'q', version: '2.0.0' }]);
     const two = (await base.post('/plans', T.ops, { day: 2, slots: 2 })).body.plan;
     assert.deepEqual(two.upgrades, [
-      { deployment_id: 'b', package: 'q', version: '2.0.0' },
-      { deployment_id: 'a', package: 'p', version: '1.1.0' },
+      { deployment_id: 'b', ecosystem: 'plain', package: 'q', version: '2.0.0' },
+      { deployment_id: 'a', ecosystem: 'plain', package: 'p', version: '1.1.0' },
     ]);
   } finally { await base.stop(); }
   const mine = await setup('weighted');
   try {
     const plan = (await mine.post('/plans', T.ops, { day: 1, slots: 1 })).body.plan;
     // Upgrading a to 1.3.0 removes 60 + 50 = 110 at once.
-    assert.deepEqual(plan.upgrades, [{ deployment_id: 'a', package: 'p', version: '1.3.0' }]);
+    assert.deepEqual(plan.upgrades, [{ deployment_id: 'a', ecosystem: 'plain', package: 'p', version: '1.3.0' }]);
   } finally { await mine.stop(); }
 });
