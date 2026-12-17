@@ -19,6 +19,19 @@ import uuid
 
 NO = object()
 
+# Stage-2 compatibility (set by s1_ac.py --stage2-compat): parsed bodies drop
+# "ecosystem": "plain" so the stage-1 expectations apply unchanged to a stage-2 service.
+# The raw text (R.text) is kept as the service sent it.
+STRIP_PLAIN_ECO = False
+
+
+def strip_plain_eco(o):
+    if isinstance(o, dict):
+        return {k: strip_plain_eco(v) for k, v in o.items() if not (k == "ecosystem" and v == "plain")}
+    if isinstance(o, list):
+        return [strip_plain_eco(v) for v in o]
+    return o
+
 
 def key():
     return "k-" + uuid.uuid4().hex
@@ -99,6 +112,8 @@ class Client:
             b = json.loads(text) if text else None
         except ValueError:
             b = None
+        if STRIP_PLAIN_ECO and b is not None:
+            b = strip_plain_eco(b)
         with self.lock:
             self.lat.setdefault(endpoint_of(method, path), []).append(ms)
         return R(status, b, text, ms, method, path)

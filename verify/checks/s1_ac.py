@@ -1843,7 +1843,12 @@ def main():
     ap.add_argument("--seeds", type=int, default=4)
     ap.add_argument("--steps", type=int, default=300)
     ap.add_argument("--out")
+    ap.add_argument("--stage2-compat", action="store_true",
+                    help="run the stage-1 checks against a stage-2 service (ignore ecosystem: plain)")
     a = ap.parse_args()
+    if a.stage2_compat:
+        import s1lib
+        s1lib.STRIP_PLAIN_ECO = True
     c = Client(a.base)
     if c.health_wait(60) is None:
         print("service not healthy at", a.base)
