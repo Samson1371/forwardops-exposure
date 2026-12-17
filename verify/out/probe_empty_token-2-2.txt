@@ -1,0 +1,4 @@
+fresh page, field never touched | error: {'text': 'Enter the ops token to see the fleet.', 'hidden': False, 'display': 'block', 'vis': True} | requests after load: []
+fresh page, fill('') | error: {'text': 'Enter the ops token to see the fleet.', 'hidden': False, 'display': 'block', 'vis': True} | requests after load: []
+type x then clear | error: {'text': 'Enter the ops token to see the fleet.', 'hidden': False, 'display': 'block', 'vis': True} | requests after load: []
+spaces '   ' | error: {'text': 'That token is not the operations token. Enter the ops token to see the fleet.', 'hidden': False, 'display': 'block', 'vis': True} | requests after load: ['GET http://127.0.0.1:18080/summary', 'GET http://127.0.0.1:18080/exposures?limit=50']
