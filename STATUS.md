@@ -1,7 +1,7 @@
 # STATUS.md
 Owner: Lead. Updated after every report.
 Started: 2026-12-16 22:38 UTC (stage 1 job); stage 2 job 2026-12-17 04:32 UTC   Deadline: none given
-Now: stage 2 attempt 1: waiting on Verifier and Reviewer at b4916ba
+Now: stage 2 attempt 1: Reviewer CHANGES (R1) at b4916ba; waiting on Verifier before FIX
 
 ## Stages
 | Stage | State | Opened (UTC) | Passed (UTC) | Pass commit | Tag |
@@ -22,13 +22,13 @@ Now: stage 2 attempt 1: waiting on Verifier and Reviewer at b4916ba
 |---|---|---|---|---|
 | 1 | 1 | 7959e4f | PASS (verify/VERIFY-1-1.md: 8/8 isolated, 771/771 own, OBJ mean 53.0) | CHANGES (R1 crash on malformed target; review/REVIEW-1-1.md) |
 | 1 | 2 | c53f4fc | PASS (verify/VERIFY-1-2.md: 8/8 isolated, 834/834 own, OBJ mean 53.0) | OK (review/REVIEW-1-2.md) |
-| 2 | 1 | b4916ba | pending | pending |
+| 2 | 1 | b4916ba | pending | CHANGES (R1 empty token: `required` blocks submit, error hidden, fleet stays shown; AC-2.29; review/REVIEW-2-1.md @ ded92e0) |
 
 ## Open orders
 | To | What | Commit | Sent (UTC) | Chased |
 |---|---|---|---|---|
 | Developer | BUILD stage 2: READY FOR CHECK b4916ba | base a84b6a9 | 2026-12-17 04:45 | closed 05:40 |
-| Reviewer | CHECK stage 2 attempt 1 | b4916ba | 2026-12-17 05:42 | |
+| Reviewer | CHECK stage 2 attempt 1: REVIEW CHANGES (ded92e0) | b4916ba | 2026-12-17 05:42 | closed |
 | Verifier | CHECK stage 2 attempt 1 | b4916ba | 2026-12-17 05:42 | |
 | Reviewer | PREP stage 2 checklist: DONE a9c8161 (review/CHECKLIST-2.md) | a84b6a9 | 2026-12-17 04:45 | closed |
 | Verifier | PREP stage 2 own checks: DONE 33807e4 (verify/checks/s2_*) | a84b6a9 | 2026-12-17 04:45 | closed |
@@ -40,4 +40,4 @@ Stage 1 (closed with stage 1; stage-1/ is frozen):
 - V-1-2: `//health`, `//deployments/d1` answered like single-slash paths; spec defines no path normalization.
 
 Stage 2:
-- (none yet)
+- R-2-1 (review/REVIEW-2-1.md): N1 console logs API 401/403 on error; N2 table scrolls sideways at 390 px; N3 dashboard tests static only; N4 freeze deployment_id failing the id pattern gets 422 not 404 (consistent with stage-1 body ids; no ruling needed); N5 weighted look-ahead capped at 60 days for long freezes (value estimate only).
