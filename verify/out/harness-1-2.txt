@@ -1,0 +1,9 @@
+c53f4fc AC-1.17, AC-1.18: parse request targets inside the request guard (R1); // is a path (N1); keys compare the normalized path (N2)
+building /home/bradl/vclone/stage-1 ...
+  stage 1: pass  (log: /mnt/c/Users/bradl/band/band-work/checks/v-s1-a2-iso/stage-1.log)
+  stage 2: fail  (log: /mnt/c/Users/bradl/band/band-work/checks/v-s1-a2-iso/stage-2.log)
+highest contiguous stage: 1
+claimed stage: 1 on the shipped checks
+report: /mnt/c/Users/bradl/band/band-work/checks/v-s1-a2-iso/report.json
+NOTE: this run only includes a portion of the full tests that are applied before judging; this is meant to provide directional feedback, and ultimately you may not pass the stage with the full set of tests.
+harness exit 0

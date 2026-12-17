@@ -1738,12 +1738,99 @@ def g_baseline(c, rec, a):
         random_world(cb, rec, 1000 + s, a.steps, baseline=True, ac_tag="AC-1.39")
 
 
+def raw_request(c, data, timeout=5.0):
+    """Send raw bytes; return (status or None, body text). Never raises."""
+    import socket
+    try:
+        with socket.create_connection((c.host, c.port), timeout=timeout) as so:
+            so.sendall(data)
+            buf = b""
+            while True:
+                try:
+                    chunk = so.recv(65536)
+                except socket.timeout:
+                    break
+                if not chunk:
+                    break
+                buf += chunk
+                if b"\r\n\r\n" in buf:
+                    head, _, rest = buf.partition(b"\r\n\r\n")
+                    cl = [h for h in head.split(b"\r\n") if h.lower().startswith(b"content-length:")]
+                    if cl and len(rest) >= int(cl[0].split(b":")[1]):
+                        break
+        if not buf:
+            return None, "no response (connection closed)"
+        line = buf.split(b"\r\n", 1)[0].decode("latin-1")
+        parts = line.split(" ")
+        body = buf.partition(b"\r\n\r\n")[2].decode("utf-8", "replace")
+        return (int(parts[1]) if len(parts) > 1 and parts[1].isdigit() else None), body
+    except Exception as e:
+        return None, f"transport error: {e!r}"
+
+
+def g_targets(c, rec, a):
+    ctx = Ctx(c)
+    ctx.must(ctx.release("libz", "1.0.0", 0), 201, "rel")
+    tok = ctx.tok["ops"]
+    targets = ["//[", "//a:b@", "//:99999", "//[::1", "*", "http://x/health", "/%", "/%zz", "/deployments/%FF",
+               "/deployments/%E0%A4%A", "/health?%", "/exposures?limit=%zz", "/?", "//", "/" + "a" * 4000,
+               "/deployments/d1/../../health", "/advisories/%2e%2e", "\\health"]
+    for t in targets:
+        st, body = raw_request(c, f"GET {t} HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer {tok}\r\n"
+                                  f"Connection: close\r\n\r\n".encode("latin-1"))
+        h = c.call("GET", "/health")
+        rec.ok("AC-1.17", f"after request target {t[:40]!r}: service still answers /health 200", h.status == 200,
+               200, h.short())
+        ok_shape = st is not None and st < 500
+        rec.ok("AC-1.18", f"request target {t[:40]!r} -> a 4xx answer, not a crash/5xx", ok_shape, "4xx",
+               f"{st} {body[:120]}")
+    # N1: "//x" must never be read as an authority (routing "//deployments/d1" to "/d1"). The spec
+    # does not define path normalization, so 404 or the same answer as the single-slash path are both fine.
+    for p in ("//health", "//deployments/d1", "//summary", "//d1/deployments/d1"):
+        r = c.call("GET", p, token=tok)
+        r1 = c.call("GET", p[1:], token=tok)
+        same = (r.status, r.body) == (r1.status, r1.body)
+        rec.ok("AC-1.18", f"GET {p}: 404 or same as GET {p[1:]} (never another route)", r.status == 404 or same,
+               f"404 or {r1.short()[:80]}", r.short())
+        if r.status != 404:
+            rec.note("AC-1.18", f"GET {p}", f"answered as {p[1:]} ({r.status}); spec silent on normalization")
+    # bodies that could break a parser
+    for desc, raw in [("deeply nested arrays", "[" * 200000), ("deeply nested objects", '{"a":' * 100000 + "1" +
+                      "}" * 100000), ("invalid UTF-8", b"\xff\xfe{\"day\":1}"), ("NUL bytes", "\x00" * 10)]:
+        r = ctx.post("/releases", None, "feed", raw=raw)
+        rec.expect("AC-1.18", f"POST /releases body {desc} -> 422", r, 422, "validation_failed")
+        r = c.call("POST", "/_test/reset", raw=raw)
+        rec.expect("AC-1.20", f"reset body {desc} -> 422", r, 422, "validation_failed")
+        r = c.call("POST", "/_test/import", raw=raw)
+        rec.expect("AC-1.38", f"import body {desc} -> 422", r, 422, "validation_failed")
+        h = c.call("GET", "/health")
+        rec.ok("AC-1.17", f"after body {desc}: /health 200", h.status == 200, 200, h.short())
+    # header oddities
+    for desc, hdrs in [("two Authorization headers", f"Authorization: Bearer {tok}\r\nAuthorization: Bearer x\r\n"),
+                       ("bad Content-Length", "Content-Length: abc\r\n"),
+                       ("non-ASCII Idempotency-Key", "Idempotency-Key: \xe9\xe9\r\n")]:
+        st, body = raw_request(c, f"POST /plans HTTP/1.1\r\nHost: x\r\n{hdrs}Connection: close\r\n\r\n"
+                               .encode("latin-1"))
+        h = c.call("GET", "/health")
+        rec.ok("AC-1.17", f"after {desc}: /health 200", h.status == 200, 200, h.short())
+        rec.ok("AC-1.18", f"{desc} -> not a 5xx", st is None or st < 500, "<500", f"{st} {body[:120]}")
+    # N2 (non-blocking): the same endpoint written differently
+    k = key()
+    r1 = ctx.release("zz", "1.0.0", 0, k=k)
+    r2 = c.call("POST", "/releases/", {"package": "zz", "version": "1.0.0", "day": 0}, token=ctx.tok["feed"], key=k)
+    if (r2.status, r2.body) != (r1.status, r1.body):
+        rec.note("AC-1.37", "same key on '/releases/' after '/releases'", f"got {r2.short()} (spec silent on "
+                 "trailing slash)")
+    d = ctx.state_diff()
+    rec.ok("AC-1.18", "state == model after odd targets/bodies", not d, "equal", d)
+
+
 GROUPS = [("health_reset", g_health_reset), ("auth", g_auth), ("order", g_order), ("days", g_days),
           ("versions", g_versions), ("ranges", g_ranges), ("names", g_names), ("validation", g_validation),
           ("tokens", g_tokens), ("release_adv", g_release_adv), ("scans_deps", g_scans_deps),
           ("exposure_life", g_exposure_life), ("listing", g_listing), ("plans", g_plans), ("summary", g_summary),
           ("idem", g_idem), ("concurrency", g_concurrency), ("model", g_model), ("export", g_export),
-          ("restart", g_restart), ("baseline", g_baseline)]
+          ("targets", g_targets), ("restart", g_restart), ("baseline", g_baseline)]
 
 
 def main():
