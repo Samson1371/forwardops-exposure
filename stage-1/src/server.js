@@ -21,8 +21,38 @@ function sendJson(res, status, body) {
   res.end(text);
 }
 
-function internalError(res) {
-  sendJson(res, 500, { error: { code: 'internal_error', message: 'the request could not be completed' } });
+/**
+ * Last-resort guard: a failure while answering one request becomes a JSON 500 for that
+ * request and never stops the process.
+ */
+function guarded(res, work) {
+  try {
+    work();
+  } catch (err) {
+    process.stderr.write(`request failed: ${err && err.message}\n`);
+    try {
+      if (!res.headersSent) {
+        sendJson(res, 500, { error: { code: 'internal_error', message: 'the request could not be completed' } });
+      } else {
+        res.destroy();
+      }
+    } catch (_ignored) {
+      // The connection is already unusable; nothing more can be sent on it.
+    }
+  }
+}
+
+/**
+ * Splits an origin-form request target ("/path?query") into its path and query. The path
+ * is never interpreted as a URL, so "//x" stays a path, not a host. Returns null for any
+ * other form of target.
+ */
+function parseTarget(rawUrl) {
+  if (typeof rawUrl !== 'string' || !rawUrl.startsWith('/')) return null;
+  const queryStart = rawUrl.indexOf('?');
+  const pathname = queryStart === -1 ? rawUrl : rawUrl.slice(0, queryStart);
+  const query = new URLSearchParams(queryStart === -1 ? '' : rawUrl.slice(queryStart + 1));
+  return { pathname, query };
 }
 
 /**
@@ -35,35 +65,37 @@ function createService({ dataDir, policy }) {
   app.load(journal.readAll());
   journal.open();
 
+  function answer(req, res, rawBody) {
+    const target = parseTarget(req.url);
+    if (!target) {
+      sendJson(res, 404, { error: { code: 'not_found', message: 'path not found' } });
+      return;
+    }
+    const result = app.handle({
+      method: req.method,
+      pathname: target.pathname,
+      query: target.query,
+      headers: req.headers,
+      rawBody,
+    });
+    journal.whenDurable(() => guarded(res, () => sendJson(res, result.status, result.body)));
+  }
+
   const server = http.createServer((req, res) => {
     const chunks = [];
     let size = 0;
+    req.on('error', () => {});
     req.on('data', (chunk) => {
       size += chunk.length;
       if (size <= MAX_BODY_BYTES) chunks.push(chunk);
     });
-    req.on('end', () => {
+    req.on('end', () => guarded(res, () => {
       if (size > MAX_BODY_BYTES) {
         sendJson(res, 413, { error: { code: 'validation_failed', message: 'request body too large' } });
         return;
       }
-      const url = new URL(req.url, 'http://service.invalid');
-      let result;
-      try {
-        result = app.handle({
-          method: req.method,
-          pathname: url.pathname,
-          query: url.searchParams,
-          headers: req.headers,
-          rawBody: Buffer.concat(chunks).toString('utf8'),
-        });
-      } catch (err) {
-        process.stderr.write(`request failed: ${err && err.message}\n`);
-        internalError(res);
-        return;
-      }
-      journal.whenDurable(() => sendJson(res, result.status, result.body));
-    });
+      answer(req, res, Buffer.concat(chunks).toString('utf8'));
+    }));
   });
   server.keepAliveTimeout = 65000;
   return { server, app, journal };

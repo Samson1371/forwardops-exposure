@@ -443,10 +443,11 @@ class App {
       return errorResponse(403, 'forbidden', 'this caller may not make this request');
     }
     if (read) return read.route.run(this.state, callerKey, read.params, req.query);
-    return this.mutate(req, callerKey, mutation);
+    // Keys compare the normalized path, so "/releases/" or an encoded id is the same request.
+    return this.mutate(req, callerKey, mutation, `/${segments.join('/')}`);
   }
 
-  mutate(req, callerKey, { route, params }) {
+  mutate(req, callerKey, { route, params }, path) {
     if (route.pathCheck) {
       const missing = route.pathCheck(this.state, params);
       if (missing) return missing;
@@ -458,7 +459,7 @@ class App {
       v.fail('Idempotency-Key header must be 1 to 200 characters');
     }
     const { response, entry } = App.runMutation(this.state, this.planner, callerKey, route, params,
-      req.pathname, rawBody, body, key, null);
+      path, rawBody, body, key, null);
     if (entry) this.record(entry);
     return response;
   }
