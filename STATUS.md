@@ -1,7 +1,7 @@
 # STATUS.md
 Owner: Lead. Updated after every report.
 Started: 2026-12-16 22:38 UTC (stage 1 job); stage 2 job 2026-12-17 04:32 UTC   Deadline: none given
-Now: stage 2 attempt 1: BUILD sent to Developer at base a84b6a9; prep orders to Reviewer and Verifier
+Now: stage 2 attempt 1: Reviewer and Verifier prep done; waiting on Developer READY FOR CHECK
 
 ## Stages
 | Stage | State | Opened (UTC) | Passed (UTC) | Pass commit | Tag |
@@ -28,7 +28,7 @@ Now: stage 2 attempt 1: BUILD sent to Developer at base a84b6a9; prep orders to 
 |---|---|---|---|---|
 | Developer | BUILD stage 2 | base a84b6a9 | 2026-12-17 04:45 | |
 | Reviewer | PREP stage 2 checklist: DONE a9c8161 (review/CHECKLIST-2.md) | a84b6a9 | 2026-12-17 04:45 | closed |
-| Verifier | PREP stage 2 own checks + baseline harness | a84b6a9 | 2026-12-17 04:45 | |
+| Verifier | PREP stage 2 own checks: DONE 33807e4 (verify/checks/s2_*) | a84b6a9 | 2026-12-17 04:45 | closed |
 
 ## Non-blocking review notes
 Stage 1 (closed with stage 1; stage-1/ is frozen):
