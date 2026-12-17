@@ -27,7 +27,7 @@ Now: stage 2 attempt 1: BUILD sent to Developer at base a84b6a9; prep orders to 
 | To | What | Commit | Sent (UTC) | Chased |
 |---|---|---|---|---|
 | Developer | BUILD stage 2 | base a84b6a9 | 2026-12-17 04:45 | |
-| Reviewer | PREP stage 2 checklist | a84b6a9 | 2026-12-17 04:45 | |
+| Reviewer | PREP stage 2 checklist: DONE a9c8161 (review/CHECKLIST-2.md) | a84b6a9 | 2026-12-17 04:45 | closed |
 | Verifier | PREP stage 2 own checks + baseline harness | a84b6a9 | 2026-12-17 04:45 | |
 
 ## Non-blocking review notes

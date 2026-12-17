@@ -185,5 +185,6 @@ Spec: `challenges/exposure/spec/stage-2.md` (track exposure); it amends `stage-1
 - **A14** "The token is not the ops token" on the dashboard covers an empty token, an unknown token and any non-ops caller's token; the dashboard decides by the API's answer (401/403 → error).
 - **A15** The spec gives no count for freezes; a timing finding involving freezes uses no more freezes than a world_2 quarter at full volume produces (up to one per deployment per day for 180 days is the outer bound).
 - **A16** In a stage-1 import, stage-1 request bodies replayed after import are matched as the stage-1 service would match them (same key + JSON-equal body on the same path → the stored stage-1 response).
+- **A17** (ruling 2026-12-17, Reviewer prep question) `GET /exposures`: the `ecosystem` value check (422) is a query-format check like `limit`/`after` (A9) and comes before `deployment_id` existence/ownership (404).
 
 ### Plan changes
