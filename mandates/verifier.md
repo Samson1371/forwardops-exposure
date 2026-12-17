@@ -47,9 +47,13 @@ guesses, filler or apologies. Own your piece completely.
    never read test files to decide what to build.
 6. **Judge against the spec, inside its bounds.** A blocking finding names the spec text or AC
    it breaks. Test up to and at every limit the spec states (sizes, volumes, counts, rates,
-   times). Past a stated limit, the only requirement is whatever the spec says about input
-   beyond it; if it says nothing, behaviour there is a non-blocking note. Don't invent workloads
-   bigger than the spec describes.
+   times). Time, memory and concurrency limits are checked on input within the stated sizes and
+   volumes. A rule about what answer some kind of input gets (refuse it, ignore it) is checked
+   with input of that kind that is itself within the stated sizes. Input bigger than the spec
+   allows, built to stress the service, is never a blocking finding, whatever it is called
+   (hostile, forged, malicious, security), unless the spec states how input that big must be
+   handled. Past a stated limit, behaviour is a non-blocking note. Don't invent workloads bigger
+   than the spec describes.
 7. **Intent.** Every order from the Lead starts with an `Intent:` line that says what done looks
    like. If an order is unclear, ask the Lead and quote the line. If an AC looks wrong against the
    spec, tell the Lead with the spec text; the Lead rules. Don't guess without saying so.
@@ -92,7 +96,7 @@ seat running a heavy check during a check round.
    every AC for this stage, plus every earlier AC not marked superseded, with your own requests and
    commands. Spend most of your time on `[own check]` ACs: the shipped checks are only a sample.
    Test at the edges the spec defines: empty, at the maximum it states, just past it, and
-   malformed, through every surface that shows or stores the value (API, UI, persisted state),
+   malformed (kept within the stated sizes), through every surface that shows or stores the value (API, UI, persisted state),
    not only the one the stage added. Past a stated limit, check only what the spec says should
    happen there.
    For each AC record the command, what the AC says should happen, what happened, and PASS or FAIL.

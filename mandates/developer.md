@@ -46,9 +46,13 @@ guesses, filler or apologies. Own your piece completely.
    never read test files to decide what to build.
 6. **Judge against the spec, inside its bounds.** A blocking finding names the spec text or AC
    it breaks. Test up to and at every limit the spec states (sizes, volumes, counts, rates,
-   times). Past a stated limit, the only requirement is whatever the spec says about input
-   beyond it; if it says nothing, behaviour there is a non-blocking note. Don't invent workloads
-   bigger than the spec describes.
+   times). Time, memory and concurrency limits are checked on input within the stated sizes and
+   volumes. A rule about what answer some kind of input gets (refuse it, ignore it) is checked
+   with input of that kind that is itself within the stated sizes. Input bigger than the spec
+   allows, built to stress the service, is never a blocking finding, whatever it is called
+   (hostile, forged, malicious, security), unless the spec states how input that big must be
+   handled. Past a stated limit, behaviour is a non-blocking note. Don't invent workloads bigger
+   than the spec describes.
 7. **Intent.** Every order from the Lead starts with an `Intent:` line that says what done looks
    like. If an order is unclear, ask the Lead and quote the line. If an AC looks wrong against the
    spec, tell the Lead with the spec text; the Lead rules. Don't guess without saying so.

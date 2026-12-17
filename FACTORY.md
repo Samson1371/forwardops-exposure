@@ -47,8 +47,10 @@ don't change between jobs and name nothing about any particular problem.
   checks pass and nothing left crashes, loses data or breaks security, and every remaining gap
   is written down in `STATUS.md` and `AAR.md`.
 - **Checks stay inside the spec.** Every blocking finding cites spec text and stays within the
-  limits the spec states. The Lead overrules findings that don't, so checkers can't push the
-  build into workloads the spec never asks for.
+  limits the spec states. Time and memory limits are checked on input within the stated sizes,
+  and input built bigger than the spec allows is never blocking, whatever it is called. The Lead
+  overrules findings that don't follow this, and its rulings can never add a requirement, so
+  checkers can't push the build into workloads the spec never asks for.
 - **No silent seats.** The Lead re-sends any order with no reply after 20 minutes.
 - **No human in the loop.** No seat asks the human anything. A blocker is recorded as the outcome.
 - **Who did what is in git.** Each seat commits under its own name. Only the Lead pushes.
@@ -171,5 +173,13 @@ FIX that went back, and the commit that fixed it.
   gates findings before sending a FIX and overrules any that don't, an AC is never re-planned
   twice, and a stage has a 5-round limit. We also moved every file the first attempt left in the
   seats' workspace out of it, so the fresh run starts with nothing from earlier runs.
+- Submitted run, between stage 1 and stage 2: looking back at that first attempt, five of its six
+  stage 2 rounds went to made-up "hostile" inputs far larger than the spec's stated volume, and
+  a Lead ruling applied the time and memory limits to them. Our rule already kept checks inside
+  the spec's bounds, but it left room to call oversized input a security issue. Before
+  dispatching stage 2 we closed that: limits are checked on input within the stated sizes,
+  oversized input is never blocking whatever it is called, and a ruling can never add a
+  requirement or widen a limit. This is the only change made to the mandates during the
+  submitted run; stage 1 ran on the earlier wording, which is in the git history.
 - Toy practice run, stage 4: the Lead sent a FIX before the second verdict arrived, so the fix
   went out in two parts. The Lead now waits for both verdicts and sends one FIX.

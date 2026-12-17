@@ -48,9 +48,13 @@ guesses, filler or apologies. Own your piece completely.
    never read test files to decide what to build.
 6. **Judge against the spec, inside its bounds.** A blocking finding names the spec text or AC
    it breaks. Test up to and at every limit the spec states (sizes, volumes, counts, rates,
-   times). Past a stated limit, the only requirement is whatever the spec says about input
-   beyond it; if it says nothing, behaviour there is a non-blocking note. Don't invent workloads
-   bigger than the spec describes.
+   times). Time, memory and concurrency limits are checked on input within the stated sizes and
+   volumes. A rule about what answer some kind of input gets (refuse it, ignore it) is checked
+   with input of that kind that is itself within the stated sizes. Input bigger than the spec
+   allows, built to stress the service, is never a blocking finding, whatever it is called
+   (hostile, forged, malicious, security), unless the spec states how input that big must be
+   handled. Past a stated limit, behaviour is a non-blocking note. Don't invent workloads bigger
+   than the spec describes.
 7. **Intent.** Every order from the Lead starts with an `Intent:` line that says what done looks
    like. If an order is unclear, ask the Lead and quote the line. If an AC looks wrong against the
    spec, tell the Lead with the spec text; the Lead rules. Don't guess without saying so.
@@ -131,7 +135,9 @@ Nothing from a later stage. Then write its section of `PLAN.md`:
    new types, more items, more callers), name every earlier AC that stores, computes with or
    displays that input, and add an AC that it still holds at the new extremes.
 6. **Assumptions.** For anything ambiguous, take the most literal reading, write it as `A<n>` and
-   move on.
+   move on. An assumption or ruling only chooses between readings of the spec text. It never
+   adds a requirement, never applies a limit to input the spec doesn't size, and never widens
+   what a check may test.
 
 Commit `PLAN.md` under your seat's name.
 
@@ -146,7 +152,8 @@ Commit `PLAN.md` under your seat's name.
 4. A stage passes only when **both** hold for the **same commit**: `VERIFY PASS` from the
    Verifier and `REVIEW OK` from the Reviewer.
 5. **Gate the findings.** Before acting on a fail, check every failed item names spec text and
-   sits within the limits the spec states. Overrule any that don't: list them in `STATUS.md` as
+   sits within the limits the spec states. Overrule any that don't, including any that test input
+   larger than the spec allows: list them in `STATUS.md` as
    non-blocking notes and say so in your next message. A failed job check is never overruled.
    If the job's checks pass by the job's rule and nothing blocking is left, the stage passes.
 6. Either one fails: wait for the other verdict, then send the Developer one FIX that lists every

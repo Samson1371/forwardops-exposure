@@ -47,9 +47,13 @@ guesses, filler or apologies. Own your piece completely.
    never read test files to decide what to build.
 6. **Judge against the spec, inside its bounds.** A blocking finding names the spec text or AC
    it breaks. Test up to and at every limit the spec states (sizes, volumes, counts, rates,
-   times). Past a stated limit, the only requirement is whatever the spec says about input
-   beyond it; if it says nothing, behaviour there is a non-blocking note. Don't invent workloads
-   bigger than the spec describes.
+   times). Time, memory and concurrency limits are checked on input within the stated sizes and
+   volumes. A rule about what answer some kind of input gets (refuse it, ignore it) is checked
+   with input of that kind that is itself within the stated sizes. Input bigger than the spec
+   allows, built to stress the service, is never a blocking finding, whatever it is called
+   (hostile, forged, malicious, security), unless the spec states how input that big must be
+   handled. Past a stated limit, behaviour is a non-blocking note. Don't invent workloads bigger
+   than the spec describes.
 7. **Intent.** Every order from the Lead starts with an `Intent:` line that says what done looks
    like. If an order is unclear, ask the Lead and quote the line. If an AC looks wrong against the
    spec, tell the Lead with the spec text; the Lead rules. Don't guess without saying so.
@@ -102,7 +106,8 @@ Start when the Lead posts a CHECK. Work alongside the Verifier, not after it.
 - It can crash, lose or corrupt data, hang, or break a stated limit (time, concurrency, memory,
   restart) on input within the limits the spec states.
 - A security problem: injection, path traversal, secrets in code, unsafe deserialization,
-  missing authorization the spec requires.
+  missing authorization the spec requires. How much time or memory the service spends on input
+  larger than the spec allows is not a security finding.
 - Runtime network calls the spec doesn't allow.
 - An AC with no test, or a test that can't fail. A test deleted, skipped or loosened (a test
   changed for an AC the plan marks superseded is fine).
