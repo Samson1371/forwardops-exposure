@@ -1,19 +1,19 @@
 # STATUS.md
 Owner: Lead. Updated after every report.
 Started: 2026-12-16 22:38 UTC (stage 1 job); stage 2 job 2026-12-17 04:32 UTC   Deadline: none given
-Now: stage 2 attempt 1: Reviewer and Verifier prep done; waiting on Developer READY FOR CHECK
+Now: stage 2 attempt 1: waiting on Verifier and Reviewer at b4916ba
 
 ## Stages
 | Stage | State | Opened (UTC) | Passed (UTC) | Pass commit | Tag |
 |---|---|---|---|---|---|
 | 1 | passed, folder frozen | 2026-12-16 22:38 | 2026-12-17 00:26 | c53f4fc | stage-1-pass (pushed) |
-| 2 | building | 2026-12-17 04:32 | | | |
+| 2 | checking | 2026-12-17 04:32 | | | |
 
 ## Acceptance criteria (current stage)
 | AC | State | Commit | Evidence |
 |---|---|---|---|
-| AC-2.1 .. AC-2.38 | building | | |
-| OBJ-2.1 | building | | |
+| AC-2.1 .. AC-2.38 | checking | b4916ba | |
+| OBJ-2.1 | checking | b4916ba | Dev pre-check seeds 1-6 mean 61.1 (not evidence) |
 
 (Stage 1: AC-1.1..AC-1.39 and OBJ-1.1 pass at c53f4fc; verify/VERIFY-1-2.md, review/REVIEW-1-2.md.)
 
@@ -22,11 +22,14 @@ Now: stage 2 attempt 1: Reviewer and Verifier prep done; waiting on Developer RE
 |---|---|---|---|---|
 | 1 | 1 | 7959e4f | PASS (verify/VERIFY-1-1.md: 8/8 isolated, 771/771 own, OBJ mean 53.0) | CHANGES (R1 crash on malformed target; review/REVIEW-1-1.md) |
 | 1 | 2 | c53f4fc | PASS (verify/VERIFY-1-2.md: 8/8 isolated, 834/834 own, OBJ mean 53.0) | OK (review/REVIEW-1-2.md) |
+| 2 | 1 | b4916ba | pending | pending |
 
 ## Open orders
 | To | What | Commit | Sent (UTC) | Chased |
 |---|---|---|---|---|
-| Developer | BUILD stage 2 | base a84b6a9 | 2026-12-17 04:45 | |
+| Developer | BUILD stage 2: READY FOR CHECK b4916ba | base a84b6a9 | 2026-12-17 04:45 | closed 05:40 |
+| Reviewer | CHECK stage 2 attempt 1 | b4916ba | 2026-12-17 05:42 | |
+| Verifier | CHECK stage 2 attempt 1 | b4916ba | 2026-12-17 05:42 | |
 | Reviewer | PREP stage 2 checklist: DONE a9c8161 (review/CHECKLIST-2.md) | a84b6a9 | 2026-12-17 04:45 | closed |
 | Verifier | PREP stage 2 own checks: DONE 33807e4 (verify/checks/s2_*) | a84b6a9 | 2026-12-17 04:45 | closed |
 
