@@ -92,6 +92,7 @@ None (first stage).
 - **A9** (ruling, 2026-12-16) `GET /exposures` query parameters: `limit`/`after` validity (422) is checked before `deployment_id` existence/ownership (404). Query parameters are not "ids in the path" (§4), so their format is part of the request check and the deployment lookup is "the state the request needs". A `deployment_id` value that is not a known deployment visible to the caller (including one that does not match the id pattern) is 404 not_found; §9 names 422 only for `limit` and `after`.
 
 ### Plan changes
+- 2026-12-17: AC-2.9 corrected after a Verifier question: the spec says "a numeric identifier is newer than an alphanumeric one"; the old AC text "numeric older than alphanumeric" (the SemVer order) was wrong. Ruling sent to all seats.
 - 2026-12-16: AC-1.38 timing corrected after Verifier dispute: export is held to the 1 s per-request limit; only reset and import get 10 s (§2 table).
 - 2026-12-16: A9 added after a Reviewer question on error order for GET /exposures. AC-1.19 and AC-1.32 wording unchanged; A9 fixes the order between their errors.
 
@@ -113,7 +114,7 @@ Spec: `challenges/exposure/spec/stage-2.md` (track exposure); it amends `stage-1
 - **AC-2.6 Version validity.** Where a version is expected (release, yank, range bound, scan entry), text that is not a version of the package's ecosystem (a range's bounds: its advisory's ecosystem), or is longer than 64 characters → 422 validation_failed. A "number" is decimal, ≤ 9 digits, no leading zero (`0` allowed). [shipped] *(Versions)*
 - **AC-2.7 plain.** As §3: `MAJOR.MINOR.PATCH` of three numbers, compared component by component. [shipped] *(Versions/plain)*
 - **AC-2.8 wren syntax.** `MAJOR.MINOR.PATCH` (numbers), optional `-` pre-release, optional `+` build; pre-release and build are each ≥ 1 dot-separated identifiers of `[0-9A-Za-z-]+` (no empty identifier); a pre-release identifier of only digits must be a number (no leading zero, ≤ 9 digits). [shipped] *(Versions/wren)*
-- **AC-2.9 wren order.** Compare M.M.P numerically; a version without pre-release is newer than one with; pre-releases compare identifier by identifier at the first differing pair: numeric vs numeric as numbers, alphanumeric vs alphanumeric as strings, numeric older than alphanumeric; a pre-release that equals the first identifiers of a longer one is older; build metadata is ignored (`1.4.0+a` is the same version as `1.4.0`). [shipped] *(Versions/wren)*
+- **AC-2.9 wren order.** Compare M.M.P numerically; a version without pre-release is newer than one with; pre-releases compare identifier by identifier at the first differing pair: numeric vs numeric as numbers, alphanumeric vs alphanumeric as strings, a numeric identifier newer than an alphanumeric one (replaced text: "numeric older than alphanumeric"); a pre-release that equals the first identifiers of a longer one is older; build metadata is ignored (`1.4.0+a` is the same version as `1.4.0`). [shipped] *(Versions/wren)*
 - **AC-2.10 heron syntax.** Optional epoch (number) and `!`; a release of 1 to 5 numbers separated by dots; at most one suffix: `a`/`b`/`rc` + number directly after the release, or `.post`/`.dev` + number; nothing else. [shipped] *(Versions/heron)*
 - **AC-2.11 heron order.** Epoch (absent = 0) as a number; then release component by component, the shorter padded with zeros (`2.0` same as `2.0.0`); then suffix kind `.dev` < `a` < `b` < `rc` < none < `.post`; same kind by number. [shipped] *(Versions/heron)*
 - **AC-2.12 crane syntax.** Optional epoch (number) and `:`; upstream starts with a digit; upstream and optional `-` revision are each ≥ 1 of `[0-9A-Za-z.+~]`; every digit run ≤ 9 digits, leading zeros allowed. No revision = revision `0`. [shipped] *(Versions/crane)*
@@ -188,3 +189,4 @@ Spec: `challenges/exposure/spec/stage-2.md` (track exposure); it amends `stage-1
 - **A17** (ruling 2026-12-17, Reviewer prep question) `GET /exposures`: the `ecosystem` value check (422) is a query-format check like `limit`/`after` (A9) and comes before `deployment_id` existence/ownership (404).
 
 ### Plan changes
+- 2026-12-17: AC-2.9 corrected after a Verifier question: the spec says "a numeric identifier is newer than an alphanumeric one"; the old AC text "numeric older than alphanumeric" (the SemVer order) was wrong. Ruling sent to all seats.
