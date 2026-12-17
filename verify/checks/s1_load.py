@@ -105,13 +105,16 @@ def main():
     for day in range(3, a.days):
         # releases and advisories spread over the days
         n_rel = 3 if day % 3 else 2
+        if day == a.days - 1:  # the last day publishes the rest: the stated volume exactly
+            n_rel = len(later_rel)
         todays = [later_rel.pop() for _ in range(min(n_rel, len(later_rel)))]
         rs = par(lambda pv: ctx.post("/releases", {"package": pv[0], "version": pv[1], "day": day}, "feed"), todays)
         chk(rs, 201, f"releases day {day}")
         for (p, v), r in zip(todays, rs):
             if r.status == 201:
                 ctx.m.release(p, v, day)
-        if later_adv and day % 2 == 0:
+        n_adv = len(later_adv) if day == a.days - 1 else (1 if day % 2 == 0 else 0)
+        for _ in range(min(n_adv, len(later_adv))):
             b = later_adv.pop()
             r = ctx.post("/advisories", dict(b, day=day), "feed")
             chk([r], 201, f"advisory day {day}")
@@ -206,15 +209,18 @@ def main():
            not p and g == ctx.m.exposures(), "equal", p or diff_lists(g, ctx.m.exposures()))
     # export / import / reset timings at volume
     snap = ctx.snapshot()
-    r = c.call("GET", "/_test/export", timeout=30)
-    rec.ok("AC-1.38", "export at volume within 1 s", r.status == 200 and r.ms < 1000, "<1000 ms",
-           f"{r.status} {r.ms:.0f} ms, {len(r.text)} bytes")
+    exps = [c.call("GET", "/_test/export", timeout=30) for _ in range(3)]
+    r = max(exps, key=lambda x: x.ms)
+    rec.ok("AC-1.38", "export at volume within 1 s (max of 3)", all(x.status == 200 for x in exps) and r.ms < 1000,
+           "<1000 ms", f"{[round(x.ms) for x in exps]} ms, {len(r.text)} bytes")
     doc = r.text
     other = Ctx(c)
     ri = c.call("POST", "/_test/import", raw=doc, timeout=30)
     rec.ok("AC-1.38", "import at volume within 10 s -> 204", ri.status == 204 and ri.ms < 10000, "204 <10000 ms",
            f"{ri.status} {ri.ms:.0f} ms")
-    rec.ok("AC-1.38", "state after import at volume == exporter", ctx.snapshot() == snap, "equal", "differs")
+    s_imp = ctx.snapshot()
+    rec.ok("AC-1.38", "state after import at volume == exporter", s_imp == snap, "equal",
+           "" if s_imp == snap else diff_lists(s_imp["exposures"], snap["exposures"])[:300] or "summary/records differ")
     if a.container:
         subprocess.run(["docker", "kill", a.container], capture_output=True)
         subprocess.run(["docker", "start", a.container], capture_output=True)

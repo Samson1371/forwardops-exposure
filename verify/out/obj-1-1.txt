@@ -1,0 +1,16 @@
+healthy after .097945171 s
+[PORT=18081 EXPOSURE_POLICY=baseline PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin NODE_VERSION=22.24.0 YARN_VERSION=1.22.22 NODE_ENV=production DATA_DIR=/data]
+| seed | start loss | own loss | score | note |
+|---|---|---|---|---|
+| 1 | 71929400 | 37160486 | 48.3 | 32s / 31s |
+| 2 | 71666129 | 33569006 | 53.2 | 32s / 31s |
+| 3 | 79355806 | 34013139 | 57.1 | 31s / 30s |
+| 4 | 65829032 | 33994557 | 48.4 | 32s / 31s |
+| 5 | 69922675 | 27857727 | 60.2 | 31s / 30s |
+| 11 | 73894441 | 39650285 | 46.3 | 32s / 31s |
+| 12 | 82935108 | 33798775 | 59.2 | 31s / 30s |
+| 13 | 64628261 | 33202588 | 48.6 | 32s / 31s |
+| 14 | 71867282 | 32175771 | 55.2 | 32s / 31s |
+| 15 | 75525152 | 34909066 | 53.8 | 31s / 30s |
+
+mean score 53.0 over 10 seeds, min 46.3, zero-score seeds 0
