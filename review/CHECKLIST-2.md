@@ -36,8 +36,8 @@ Stage-1 code keys everything by package name alone; each map must key by (ecosys
       (`crane` < `heron` < `plain` < `wren`) (AC-2.4) - `deploymentView` sorts by name only today.
 - [ ] `GET /exposures?ecosystem=`: filter applied before paging so `limit`/`after`/`has_more` are
       exact on the filtered list; combines with `deployment_id`; team scoping unchanged; `""` and
-      any other value -> 422 (AC-2.5). Error order: by A9's reasoning a bad `ecosystem` (422) comes
-      before an unknown `deployment_id` (404) - see Open points.
+      any other value -> 422 (AC-2.5). Error order (ruling A17): a bad `ecosystem` (422) comes
+      before an unknown or other team's `deployment_id` (404).
 
 ## B. Version parsers (AC-2.6, 2.8, 2.10, 2.12; A10)
 All four: whole-string anchoring (no `$` before trailing `\n`; JS `$` without `m` is fine, but
@@ -265,9 +265,10 @@ are NOT in the document; import re-derives them by replaying requests (`App.repl
 - [ ] `stage-1/` byte-identical to `stage-1-pass` (frozen).
 
 ## Open interpretation points (non-blocking unless the Lead rules)
-- `GET /exposures` with an invalid `ecosystem` and an unknown `deployment_id`: by A9's reasoning
-  (query format is part of the request check) 422 comes first. Not stated in PLAN.md; I will treat
-  either order as non-blocking unless the Lead rules.
+- RULED (A17, PLAN.md @ 6d4d883): on `GET /exposures` the `ecosystem` value check (422) is a
+  query-format check like `limit`/`after` (A9) and comes before `deployment_id`
+  existence/ownership (404). Invalid `ecosystem` + unknown `deployment_id` -> 422. Now blocking if
+  broken (AC-2.5, AC-1.19).
 - wren alnum identifier made of `-` only (e.g. `1.0.0--`): valid by the identifier grammar
   (non-digit -> alphanumeric). Rejecting it would be a 422 the spec does not allow; I will flag it
   as blocking only if a version the grammar admits is refused.
