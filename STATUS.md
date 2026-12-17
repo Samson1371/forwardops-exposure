@@ -1,7 +1,7 @@
 # STATUS.md
 Owner: Lead. Updated after every report.
 Started: 2026-12-16 22:38 UTC   Deadline: none given
-Now: stage 1 attempt 2: waiting on Verifier and Reviewer at c53f4fc
+Now: stage 1 attempt 2: REVIEW OK at c53f4fc; waiting on Verifier
 
 ## Stages
 | Stage | State | Opened (UTC) | Passed (UTC) | Pass commit | Tag |
@@ -19,7 +19,7 @@ Now: stage 1 attempt 2: waiting on Verifier and Reviewer at c53f4fc
 | Stage | Attempt | Commit | Verifier | Reviewer |
 |---|---|---|---|---|
 | 1 | 1 | 7959e4f | PASS (verify/VERIFY-1-1.md: 8/8 isolated, 771/771 own, OBJ mean 53.0) | CHANGES (R1 crash on malformed target; review/REVIEW-1-1.md) |
-| 1 | 2 | c53f4fc | pending | pending |
+| 1 | 2 | c53f4fc | pending | OK (review/REVIEW-1-2.md) |
 
 ## Open orders
 | To | What | Commit | Sent (UTC) | Chased |
@@ -28,5 +28,5 @@ Now: stage 1 attempt 2: waiting on Verifier and Reviewer at c53f4fc
 
 ## Non-blocking review notes
 (Prep done: Reviewer review/CHECKLIST-1.md @ 2ece263; Verifier verify/checks/s1_*.py @ 82d48a6. Rulings: A9, AC-1.38 export 1 s.)
-- R-1-1 N1..N6 (review/REVIEW-1-1.md): N1 `//` targets parsed as host (fixed by R1); N2 idempotency record uses raw pathname; N3 dev restart test not a true kill; N4 import trusts recorded upgrades under valid checksum; N5 >64 MiB body 413; N6 fix_by exactness near 2^53 (beyond stated days).
+- R-1-1/1-2 (review/REVIEW-1-1.md, REVIEW-1-2.md): N1, N2 closed in c53f4fc. Open: N3 dev restart test not a true kill (Verifier docker kill covers AC-1.11); N4 import trusts recorded upgrades under a valid checksum (A8 met); N5 >64 MiB body gets 413; N6 fix_by exactness near 2^53 (beyond stated days).
 - V-1-1 (verify/VERIFY-1-1.md): windows returned in given order ([5,1]); day 2^53+1 refused 422 (beyond stated limits).
