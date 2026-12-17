@@ -94,3 +94,96 @@ None (first stage).
 ### Plan changes
 - 2026-12-16: AC-1.38 timing corrected after Verifier dispute: export is held to the 1 s per-request limit; only reset and import get 10 s (§2 table).
 - 2026-12-16: A9 added after a Reviewer question on error order for GET /exposures. AC-1.19 and AC-1.32 wording unchanged; A9 fixes the order between their errors.
+
+## Stage 2
+Spec: `challenges/exposure/spec/stage-2.md` (track exposure); it amends `stage-1.md` (§ numbers below are stage-1 sections). Folder: `stage-2/`, started as a copy of the frozen `stage-1/` (no nested .git) and extended.
+`[shipped]` = exercised by the job's shipped checks (harness run, stage 2 suites); `[own check]` = only the Verifier's own check covers it. Every stage-1 AC not listed under "Earlier ACs changed by this stage" applies unchanged to `stage-2/`.
+"Package" below always means (ecosystem, name). "Same version" = neither is older than the other in the package's ecosystem order, whatever the text.
+
+### Acceptance criteria
+
+#### Ecosystems (§Ecosystems)
+- **AC-2.1 Ecosystem field.** A release, an advisory, each entry of a scan's `packages` and a yank may carry `"ecosystem"` with one of `plain`, `wren`, `heron`, `crane`. Absent → `plain`. Any other value (other string, wrong case, null, number) → 422 validation_failed. [shipped] *(Ecosystems; Yanked releases)*
+- **AC-2.2 Package identity.** A package is its ecosystem and its name together: `libz` in `wren` and `libz` in `crane` have separate releases, advisories, exposures and slots. A scan may list the same name in two ecosystems; the same (ecosystem, name) twice → 422. An advisory only matches deployments running its package in its ecosystem. [shipped] *(Ecosystems)*
+- **AC-2.3 Ecosystem on every record.** Every record that names a package carries `"ecosystem"` beside `"package"`, also for `plain`: release, advisory (`GET` and `POST` answers), deployment `packages` entries, exposure, plan upgrade, yank. [shipped] *(Ecosystems)*
+- **AC-2.4 Deployment package order.** A deployment's `packages` are ordered by ecosystem name, then package name, each compared as a string (character by character). [shipped] *(Ecosystems)*
+- **AC-2.5 Exposure filter.** `GET /exposures?ecosystem=<e>` returns only exposures of packages in `<e>` (same order, paging, `has_more`, team scoping as AC-1.32); any value other than the four ecosystems (incl. empty string) → 422 validation_failed. Combines with `deployment_id`, `limit`, `after`. [shipped] *(Ecosystems)*
+
+#### Versions (§Versions)
+- **AC-2.6 Version validity.** Where a version is expected (release, yank, range bound, scan entry), text that is not a version of the package's ecosystem (a range's bounds: its advisory's ecosystem), or is longer than 64 characters → 422 validation_failed. A "number" is decimal, ≤ 9 digits, no leading zero (`0` allowed). [shipped] *(Versions)*
+- **AC-2.7 plain.** As §3: `MAJOR.MINOR.PATCH` of three numbers, compared component by component. [shipped] *(Versions/plain)*
+- **AC-2.8 wren syntax.** `MAJOR.MINOR.PATCH` (numbers), optional `-` pre-release, optional `+` build; pre-release and build are each ≥ 1 dot-separated identifiers of `[0-9A-Za-z-]+` (no empty identifier); a pre-release identifier of only digits must be a number (no leading zero, ≤ 9 digits). [shipped] *(Versions/wren)*
+- **AC-2.9 wren order.** Compare M.M.P numerically; a version without pre-release is newer than one with; pre-releases compare identifier by identifier at the first differing pair: numeric vs numeric as numbers, alphanumeric vs alphanumeric as strings, numeric older than alphanumeric; a pre-release that equals the first identifiers of a longer one is older; build metadata is ignored (`1.4.0+a` is the same version as `1.4.0`). [shipped] *(Versions/wren)*
+- **AC-2.10 heron syntax.** Optional epoch (number) and `!`; a release of 1 to 5 numbers separated by dots; at most one suffix: `a`/`b`/`rc` + number directly after the release, or `.post`/`.dev` + number; nothing else. [shipped] *(Versions/heron)*
+- **AC-2.11 heron order.** Epoch (absent = 0) as a number; then release component by component, the shorter padded with zeros (`2.0` same as `2.0.0`); then suffix kind `.dev` < `a` < `b` < `rc` < none < `.post`; same kind by number. [shipped] *(Versions/heron)*
+- **AC-2.12 crane syntax.** Optional epoch (number) and `:`; upstream starts with a digit; upstream and optional `-` revision are each ≥ 1 of `[0-9A-Za-z.+~]`; every digit run ≤ 9 digits, leading zeros allowed. No revision = revision `0`. [shipped] *(Versions/crane)*
+- **AC-2.13 crane order.** Epoch (absent = 0), then upstream, then revision. Each part is split from the left into alternating runs (non-digit run, possibly empty, then digit run, possibly empty, …); at the first differing pair: digit runs as numbers (empty = 0); non-digit runs character by character with `~` < end of run < letters < `.` < `+`, letters compared as strings. (`1.2` same as `1.02` and `1.2-0`; `1.0~rc1` older than `1.0`.) [shipped] *(Versions/crane)*
+- **AC-2.14 Same version everywhere.** Every rule that compares versions uses the ecosystem order, and every rule about a released version means the same version, not the same text: `409 already_released` for a release of a version the same as a released one; a scan entry is released when it is the same version as a release (else 409 unknown_release); a yank names a release by same version; range membership, "newer than", "older than" in a range, slot sharing all use the order. [shipped] *(Versions)*
+- **AC-2.15 Ranges in ecosystem order.** A range's bounds are versions of its advisory's ecosystem; when both are versions, `introduced` must be older than `fixed` in that order (same version written differently → 422). Membership: (`introduced` null or v ≥ introduced) and (`fixed` null or v < fixed) in the ecosystem order. [shipped] *(Versions; §3)*
+- **AC-2.16 Text kept as written.** A release keeps its version as released; ranges as published; a deployment's `packages` and an exposure's `version` as the latest scan wrote them (a scan that changes only the spelling of a version updates the text; an exposure that stays inside a range continues with the same opened_day and fix_by); an upgrade as the plan wrote it. [shipped] *(Versions)*
+
+#### Plans (§Plans)
+- **AC-2.17 Slots.** Upgrades of one `wren`, `heron` or `crane` package to the same version take one slot together, on however many deployments; each upgrade of a `plain` package takes its own slot. A plan's upgrades take at most `slots` slots, with at most one upgrade per (deployment, package). (Example: heron libz→2.0 on d1,d2,d3 = 1 slot; heron libz→2.1 on d4 = 2nd; crane libz→2.0 = 3rd.) [shipped] *(Plans; §1.3)*
+- **AC-2.18 Plan legality (rule 3).** Every upgrade is for a deployment whose windows (as of the plan's day) include the plan's day and that is not frozen on the plan's day, for a package it runs, to a released, not yanked version strictly newer (ecosystem order) than the version it runs. [shipped] *(Plans; Yanked releases; Freezes; §1.3)*
+- **AC-2.19 Plan fullness (rule 4).** A plan's upgrades take fewer than `slots` slots only when no further upgrade allowed by AC-2.18 (for a deployment and package not already on the plan, counting the slot it would take or share) would close an open exposure. [shipped] *(Plans; §1.4)*
+- **AC-2.20 Plan record.** `POST /plans` answer: `{"plan": {day, slots, upgrades: [{deployment_id, ecosystem, package, version}]}}`; `version` is a released, not-yanked version's text as the plan wrote it. One plan per day (409 already_planned) and the rest of AC-1.33 unchanged. [shipped] *(Ecosystems; Plans; §10)*
+
+#### Yanked releases (§Yanked releases)
+- **AC-2.21 Yank.** `POST /yanks` (feed only; others 403) body `{ecosystem?, package, version, day}` with `Idempotency-Key` → `200 {"yank": {ecosystem, package, version, day}}` where `version` is the release's text as released (yank of `2.0.0` when `heron libz 2.0` was released answers `"2.0"`). Not a released version (no release the same version) → 409 unknown_release; already yanked → 409 already_yanked. Usual `day` (422 / 409 stale_time) and §12 rules apply. [shipped] *(Yanked releases)*
+- **AC-2.22 Yank effect.** From the yank on, no plan upgrades to the yanked release (or any text of the same version). A scan may still report a yanked release (no 409). Exposures, releases and advisories are otherwise unchanged. [shipped] *(Yanked releases)*
+
+#### Freezes (§Freezes)
+- **AC-2.23 Freeze.** `POST /freezes` (team for own deployments, ops; feed/scanner → 403) body `{deployment_id, from, until, day}` with `Idempotency-Key` → `201 {"freeze": {deployment_id, from, until, day}}`. `from` and `until` are integer days; `from` < `day` or `until` < `from` → 422 validation_failed. Unknown deployment, or another team's to a team → 404 not_found. Usual `day` and §12 rules apply (keys scoped to the calling team or ops). [shipped] *(Freezes)*
+- **AC-2.24 Freeze effect.** A deployment is frozen on every day `from`..`until` (inclusive) of each of its freezes; a plan for a day on which the deployment is frozen has no upgrade of it, whatever its windows. Overlapping freezes all count. [shipped] *(Freezes)*
+
+#### Upgrades from stage 1 (§Upgrades)
+- **AC-2.25 Stage-1 import.** `POST /_test/import` accepts a document exported by the stage-1 service (`stage-1/` at tag stage-1-pass) → 204. Every package in it is `plain`; the quarter continues from where the export left it (teams, deployments, tokens incl. ever-held, releases, advisories, scans, changes, exposures with opened_day/fix_by, plans, highest accepted day). A §12 repeat of a request completed before the export returns exactly the response the stage-1 service sent (same status and byte-equal JSON body, i.e. without `ecosystem` fields). Requests after the import behave as stage 2. [shipped] *(Upgrades; §13)*
+- **AC-2.26 Import integrity.** A document neither a stage-1 nor a stage-2 service produced (malformed, edited, foreign) → 422 validation_failed and nothing changes. A stage-2 export/import round trip keeps everything stage 1 kept plus yanks and freezes. [shipped] *(Upgrades; §13)*
+
+#### Dashboard (§Dashboard)
+- **AC-2.27 Served locally.** `GET /dashboard` needs no token, answers 200 with an HTML page served by the service itself; the page loads nothing from any other host (no CDN script, style, font or image; all URLs it fetches are same-origin). Works in the container with no outbound network. [shipped] *(Dashboard)*
+- **AC-2.28 Controls.** The page has `data-testid` `dashboard-token` (text input), `dashboard-open` (button: reads the fleet with the token in `dashboard-token` and shows it), `dashboard-refresh` (button: reads the fleet again, keeping the token and the ecosystem filter). [shipped] *(Dashboard)*
+- **AC-2.29 Error.** When the token is not the ops token (unknown, empty, a team/feed/scanner token), `dashboard-error` is visible with a message and no part of the fleet (`summary-*`, `exposure-*`) is shown, including after an earlier successful open. Otherwise `dashboard-error` is absent or hidden. [shipped] *(Dashboard)*
+- **AC-2.30 Summary.** After a successful open, `summary-day`, `summary-open-exposures`, `summary-overdue`, `summary-exploited-open`, `summary-risk` show the five `GET /summary` fields, each as a plain decimal integer (no separators, units or extra text). [shipped] *(Dashboard)*
+- **AC-2.31 Ecosystem select.** `exposures-ecosystem` is a `select` with exactly five options whose values are `""` (every ecosystem), `plain`, `wren`, `heron`, `crane`; choosing one shows the matching exposures. [shipped] *(Dashboard)*
+- **AC-2.32 Exposure rows.** `exposures` is a container whose children are exactly the exposure rows: the first 50 exposures of `GET /exposures` in the chosen ecosystem, in that order (fewer when fewer exist). Each row has `data-testid` `exposure-{deployment_id}/{advisory_id}`, with descendants `-package` (`<ecosystem> <package>`, e.g. `heron libz`), `-version` (the exposure's `version`), `-due` (`fix_by`, plain decimal integer), `-state` (`exploited` if exploited, else `overdue` if overdue, else `open`). [shipped] *(Dashboard)*
+- **AC-2.33 Nothing before open.** Before `dashboard-open` succeeds, no `summary-*` or `exposure-*` element is visible. [shipped] *(Dashboard)*
+- **AC-2.34 Fresh data.** Refresh and changing the filter show the fleet as the service has it at that moment (data changed between reads is shown on the next read). [shipped] *(Dashboard)*
+
+#### Starting policy (§A starting policy)
+- **AC-2.35 Stage-2 starting policy available.** The service can run the stage-2 starting policy (env var documented in RUN.md; default = the improved policy): the §14 walk with packages in their ecosystems, ecosystem order, slots counted as in Plans, no deployment frozen on the plan's day and no yanked release; each exposure's upgrade is the oldest released, not yanked version newer than the running one, outside every range of that advisory, that keeps the plan's upgrades within `slots` slots; an exposure no such version closes is passed over and the walk goes to the end of the list; the upgrade names the release as released. Both policies meet AC-2.17..AC-2.20. [own check] *(A starting policy; job message)*
+
+#### Carried-forward extremes (inputs this stage widens)
+- **AC-2.36 Limits at new extremes.** AC-1.10 (1 s per request; 10 s reset/import; 50 in flight; full stated volume) holds with releases, advisories and scans spread over all four ecosystems, versions up to 64 characters, yanks and freezes present, and `POST /plans` with slots up to 1,000. The 100-package limit counts (ecosystem, name) pairs. [own check] *(§2; Ecosystems; Versions)*
+- **AC-2.37 Durability and replay of new state.** AC-1.11 and AC-1.37 hold for yanks and freezes and for versions of every ecosystem: after `docker kill` + start, yanks, freezes, version texts as written and their §12 responses are unchanged; a team's freeze keys are scoped to the team and survive its token change. [own check] *(§2; §12; Freezes; Yanked releases)*
+- **AC-2.38 Concurrency.** AC-1.6 holds for `POST /yanks` and `POST /freezes` (incl. the same key in flight concurrently: one effect, every request gets the first response). [own check] *(§1; §12)*
+
+### Measured objectives
+- **OBJ-2.1 Loss below the stage-2 starting policy.** Measure: quarter loss from `world_2.py`; score = `held.quarter_score(mine, start)`; any rule break, wrong report or reply over the time limit makes a quarter worth 0. Baseline: the stage-2 starting policy (AC-2.35). Estimate: baseline build on 8081, service on 8080; from the folder holding `world_2.py`, inside WSL with `~/harness-venv/bin/python`: `played = world.World(world.make_quarter(SEED), world.Http(url), 2); result = played.play(); world.audit(played)`; report start loss, own loss and score for at least 5 seeds. Target: no WorldError on any seed and a positive mean score.
+
+### Earlier ACs changed by this stage
+- AC-1.3 superseded by AC-2.17/AC-2.18 ("Rules 3 and 4 of §1 count slots, not upgrades"; "rule 3 of §1 allows only released versions that are not yanked"; "On a day it is frozen, a plan has no upgrade of it").
+- AC-1.4 superseded by AC-2.19 (rule 4 counts slots).
+- AC-1.14 superseded by AC-2.6..AC-2.13 ("Each ecosystem has its own version text and its own order"; 64-character limit).
+- AC-1.15 superseded by AC-2.15 ("A range's bounds are in its advisory's ecosystem").
+- AC-1.21 extended: feed also `POST /yanks`; team (own) and ops `POST /freezes`; `GET /dashboard` needs no token.
+- AC-1.24, AC-1.25, AC-1.28 extended by AC-2.1/2.2/2.3/2.14 (optional `ecosystem`; same-version rules; records carry `ecosystem`).
+- AC-1.29 superseded by AC-2.4 (package order) and AC-2.3 (entries carry ecosystem).
+- AC-1.31 extended by AC-2.3 and AC-2.16 (exposure carries `ecosystem`; `version` as the latest scan wrote it).
+- AC-1.32 extended by AC-2.5 (`ecosystem` query parameter).
+- AC-1.33 superseded by AC-2.20 (upgrade carries `ecosystem`; slots).
+- AC-1.36 extended: `POST /yanks` and `POST /freezes` also require `Idempotency-Key` ("takes an Idempotency-Key as in §12").
+- AC-1.19 extended: new state checks 409 unknown_release / already_yanked (yanks), 404 not_found for a freeze's body `deployment_id`, sit at "the state the request needs".
+- AC-1.38 extended by AC-2.25/AC-2.26 (stage-1 documents accepted; yanks and freezes exported).
+- AC-1.39 superseded by AC-2.35 (stage-2 starting policy).
+
+### Assumptions
+- **A10** A version is at most 64 characters (all ecosystems); a heron/crane epoch absent = epoch 0, so `0!2.0` and `2.0` are the same version, as are `0:1.2` and `1.2`.
+- **A11** Plans write each upgrade's version as the release was released (the starting policy must; the improved policy does the same, so slot sharing is unambiguous).
+- **A12** A freeze's body `deployment_id` not known (or another team's to a team) is "the state the request needs" (404 after stale_time), like an unknown team in a `POST /tokens` body (AC-1.19). `from`/`until` that are not integers ≥ 0, `from < day`, `until < from` are body errors (422).
+- **A13** A freeze applies to plans regardless of when the plan is asked relative to the freeze's `day` (a freeze from day 12 posted on day 10 removes the deployment from the day-12 plan). Freezes cannot be removed.
+- **A14** "The token is not the ops token" on the dashboard covers an empty token, an unknown token and any non-ops caller's token; the dashboard decides by the API's answer (401/403 → error).
+- **A15** The spec gives no count for freezes; a timing finding involving freezes uses no more freezes than a world_2 quarter at full volume produces (up to one per deployment per day for 180 days is the outer bound).
+- **A16** In a stage-1 import, stage-1 request bodies replayed after import are matched as the stage-1 service would match them (same key + JSON-equal body on the same path → the stored stage-1 response).
+
+### Plan changes
