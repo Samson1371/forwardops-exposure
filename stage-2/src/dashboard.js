@@ -21,7 +21,8 @@ body {
 header { background: #17223b; color: #fff; padding: 16px 24px; }
 header h1 { margin: 0; font-size: 1.25rem; font-weight: 650; letter-spacing: .01em; }
 header p { margin: 2px 0 0; color: #c5cee0; font-size: .9rem; }
-main { max-width: 1100px; margin: 0 auto; padding: 20px 16px 48px; display: grid; gap: 20px; }
+main, #fleet { display: grid; gap: 20px; grid-template-columns: minmax(0, 1fr); }
+main { max-width: 1100px; margin: 0 auto; padding: 20px 16px 48px; }
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; }
 .panel h2 { margin: 0 0 12px; font-size: 1.05rem; }
 form.access { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; }
