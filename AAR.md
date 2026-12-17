@@ -48,3 +48,58 @@ Stage 1 wall clock: 1 h 48 min. Check rounds: 2.
 ## Numbers
 - Check rounds: 2. FIX orders: 1. Re-plans (three-strikes): 0. Rulings: 2. Chased silences: 0.
 - Non-blocking notes left open: N3-N6 (Reviewer) and V-1-1/V-1-2 (Verifier), listed in STATUS.md. All are beyond the spec's stated limits or already within its rules.
+
+---
+
+# Stage 2 job: after-action review
+Job: stage 2 of 4 only, track exposure. Stage 1 was frozen at `stage-1-pass`.
+
+## Mission
+Build `stage-2/`: a copy of stage 1 extended with four package ecosystems and their version orders, shared upgrade slots, yanked releases, freezes, import of a stage-1 export, and an ops dashboard. It must pass the shipped stage 2 checks and plan with lower quarter loss than the stage-2 starting policy.
+
+## Result
+- Stage 2: **passed** at `aee8174` (tag `stage-2-pass`, pushed). Folder frozen. `stage-1/` unchanged.
+- Stages 3-4: not attempted. The job covered stage 2 only.
+- Shipped checks (isolated mode, clean build): stage 1 suite 8/8, stage 2 suite 12/12, "claimed stage: 2 on the shipped checks".
+- Verifier's own checks: s2_ac 605 rows, s2_dash 33/33, stage-1 compatibility rerun 830 rows, 0 failures. Stage-1 import: 27 repeats byte-equal to the stage-1-pass service. Full stated volume: slowest request 714 ms (export), import 2.6 s, 151 MiB.
+- OBJ-2.1: world_2 score against the stage-2 starting policy, mean 60.7 (min 53.4) over seeds 1-5 and 11-15. No WorldError.
+
+## Timeline (UTC, 2026-12-17)
+| Time | Event |
+|---|---|
+| 04:32 | Job received; stage 2 spec opened |
+| 04:34 | PLAN.md stage 2: AC-2.1..2.38, OBJ-2.1, A10..A16 (`a84b6a9`); BUILD (5 parts) to Developer, PREP to Reviewer and Verifier |
+| 04:39 | Ruling A17: GET /exposures ecosystem 422 before deployment_id 404 (Reviewer prep question) |
+| 04:47 | Ruling AC-2.9: wren numeric pre-release identifier is newer than alphanumeric (Verifier caught my AC error) |
+| 04:53 | Reviewer and Verifier prep done (review/CHECKLIST-2.md, verify/checks/s2_*) |
+| 05:40 | READY FOR CHECK `b4916ba`; CHECK attempt 1 |
+| 05:45 | REVIEW CHANGES: R1 empty dashboard token (review/REVIEW-2-1.md) |
+| 06:05 | VERIFY FAIL on AC-2.29, everything else PASS (verify/VERIFY-2-1.md); FIX attempt 1 sent |
+| 06:06 | READY FOR CHECK `aee8174`; CHECK attempt 2 at 06:08 |
+| 06:09 | REVIEW OK (review/REVIEW-2-2.md) |
+| 06:10 | VERIFY PASS (verify/VERIFY-2-2.md); tagged and pushed |
+
+Stage 2 wall clock: 1 h 38 min. Check rounds: 2.
+
+## What the checks caught
+- **AC-2.29, empty token (both checks, independently):** the token input carried `required`, so the browser's own validation cancelled the Open click before the page's handler ran. An empty token showed no `dashboard-error`, and per the Reviewer the fleet stayed on screen after a successful open. The spec says the error shows, with no part of the fleet, whenever the token is not the ops token. Fixed in `aee8174`: `novalidate`, no `required`, the empty-token branch hides the fleet, and a DOM-level test covers it. The shipped suite passed on both commits, so this was caught only by the band's own checks.
+- **AC-2.9 wording (before any build was checked):** I wrote the SemVer order (numeric older than alphanumeric). The spec reverses it. The Verifier's spec-built tables caught it during prep, and the ruling reached all seats before the first check.
+
+## What worked
+- The Reviewer and the Verifier both built independent models of the spec during prep: an order table for each ecosystem, a plan oracle and a starting-policy oracle. Every version, slot, yank and freeze AC passed on the first round.
+- The stage-1 import requirement was planned explicitly with byte-exact replay (AC-2.25). All 27 repeats matched on the first check.
+- Round 2 was scoped to the one-file diff, with `git diff` evidence that the policy and API code were byte-identical. That made the round take 4 minutes instead of a full rerun.
+
+## What broke
+- My AC-2.9 text contradicted the spec. I wrote it from memory of a familiar convention instead of the spec sentence.
+- The first build shipped a dashboard that its own static tests and the shipped suite passed, but a real browser did not.
+- Environment: WSL Docker could not fetch `node:22-alpine` (credential helper) until the image was pulled locally. This cost the Developer three isolated runs.
+
+## What to change
+- For any ordering rule, quote the spec sentence in the AC verbatim instead of paraphrasing it. Paraphrasing is where AC-2.9 went wrong.
+- For UI ACs, require a browser-level (not static-HTML) Developer test for every error state the spec names, before READY FOR CHECK.
+- Pre-pull the base images in WSL as part of standing the factory up.
+
+## Numbers
+- Check rounds: 2. FIX orders: 1. Re-plans (three-strikes): 0. Rulings: 2 (A17, AC-2.9). Chased silences: 0.
+- Non-blocking notes left open: N1, N2, N4, N5 (Reviewer), listed in STATUS.md. None breaks spec text.
