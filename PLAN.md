@@ -92,7 +92,6 @@ None (first stage).
 - **A9** (ruling, 2026-12-16) `GET /exposures` query parameters: `limit`/`after` validity (422) is checked before `deployment_id` existence/ownership (404). Query parameters are not "ids in the path" (§4), so their format is part of the request check and the deployment lookup is "the state the request needs". A `deployment_id` value that is not a known deployment visible to the caller (including one that does not match the id pattern) is 404 not_found; §9 names 422 only for `limit` and `after`.
 
 ### Plan changes
-- 2026-12-17: AC-2.9 corrected after a Verifier question: the spec says "a numeric identifier is newer than an alphanumeric one"; the old AC text "numeric older than alphanumeric" (the SemVer order) was wrong. Ruling sent to all seats.
 - 2026-12-16: AC-1.38 timing corrected after Verifier dispute: export is held to the 1 s per-request limit; only reset and import get 10 s (§2 table).
 - 2026-12-16: A9 added after a Reviewer question on error order for GET /exposures. AC-1.19 and AC-1.32 wording unchanged; A9 fixes the order between their errors.
 
