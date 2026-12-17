@@ -265,6 +265,10 @@ are NOT in the document; import re-derives them by replaying requests (`App.repl
 - [ ] `stage-1/` byte-identical to `stage-1-pass` (frozen).
 
 ## Open interpretation points (non-blocking unless the Lead rules)
+- RULED (AC-2.9 corrected, PLAN.md @ ab1b7f8): a numeric wren pre-release identifier is NEWER than
+  an alphanumeric one (spec text; the earlier AC wording copied SemVer). `1.0.0-alpha.beta` <
+  `1.0.0-alpha.1`; `1.0.0-a` < `1.0.0-1`. Section C already reads it this way; the SemVer order is
+  blocking (AC-2.9).
 - RULED (A17, PLAN.md @ 6d4d883): on `GET /exposures` the `ecosystem` value check (422) is a
   query-format check like `limit`/`after` (A9) and comes before `deployment_id`
   existence/ownership (404). Invalid `ecosystem` + unknown `deployment_id` -> 422. Now blocking if
