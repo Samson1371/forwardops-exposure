@@ -1,0 +1,17 @@
+images df-verify-stage-2:b4916ba df-verify-stage-1:c53f4fc
+healthy after .622623132 s
+healthy after .253836324 s
+healthy after .240165918 s
+[PORT=18081 EXPOSURE_POLICY=baseline PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin NODE_VERSION=22.24.0 YARN_VERSION=1.22.22 NODE_ENV=production DATA_DIR=/data]
+selftest exit 0
+s1_ac --stage2-compat exit 0
+s2_ac exit 0
+s2_dash exit 1
+s2_load exit 0
+rows: {'PASS': 830, 'FAIL': 0, 'NOTE': 6}  time 22s  transport errors: 7
+rows: {'PASS': 605, 'FAIL': 0, 'NOTE': 3}  time 39s  transport errors: 4
+  FAIL AC-2.29  empty token: dashboard-error visible with a message, no fleet shown | expected error, no fleet | got (False, [])
+AC-2.29   FAIL
+rows {'PASS': 32, 'FAIL': 1, 'NOTE': 0}
+rows {'PASS': 30, 'FAIL': 0, 'NOTE': 0}  slow endpoints []  total 108s
+exit 0
