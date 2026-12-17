@@ -89,3 +89,35 @@ test('export and import restore the service; foreign documents are refused (AC-1
     throw err;
   }
 });
+
+test('yanks, freezes and ecosystem state survive a restart and an export/import', async () => {
+  const svc = await startReset();
+  const post = async (urlPath, token, body) => {
+    const res = await svc.post(urlPath, token, body);
+    assert.ok(res.status < 300, JSON.stringify(res.body));
+  };
+  await post('/releases', T.feed, { ecosystem: 'heron', package: 'h', version: '1.0', day: 0 });
+  await post('/releases', T.feed, { ecosystem: 'heron', package: 'h', version: '2.0', day: 0 });
+  await post('/releases', T.feed, { ecosystem: 'heron', package: 'h', version: '3.0', day: 0 });
+  await post('/deployments/d3/scans', T.scanner, { day: 0, packages: [{ ecosystem: 'heron', package: 'h', version: '1' }] });
+  await post('/advisories', T.feed, {
+    advisory_id: 'H', ecosystem: 'heron', package: 'h', ranges: [{ introduced: null, fixed: '2.0' }], severity: 95, likelihood: 1, day: 0,
+  });
+  await post('/yanks', T.feed, { ecosystem: 'heron', package: 'h', version: '2.0', day: 0 });
+  await post('/freezes', T.ops, { deployment_id: 'd3', from: 1, until: 1, day: 0 });
+  const exported = (await svc.get('/_test/export')).body;
+  await svc.stop();
+
+  const restarted = await startService({ dir: svc.dir });
+  const imported = await startReset();
+  try {
+    assert.equal((await imported.request('POST', '/_test/import', { body: exported })).status, 204);
+    for (const s of [restarted, imported]) {
+      assert.equal((await s.post('/yanks', T.feed, { ecosystem: 'heron', package: 'h', version: '2', day: 1 })).body.error.code,
+        'already_yanked');
+      assert.deepEqual((await s.post('/plans', T.ops, { day: 1, slots: 3 })).body.plan.upgrades, []);
+      assert.deepEqual((await s.post('/plans', T.ops, { day: 2, slots: 3 })).body.plan.upgrades,
+        [{ deployment_id: 'd3', ecosystem: 'heron', package: 'h', version: '3.0' }]);
+    }
+  } finally { await restarted.stop(); await imported.stop(); }
+});

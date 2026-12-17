@@ -1,7 +1,7 @@
 'use strict';
 
 const { compareStrings, firstIndexNewerThan, fixByOffset } = require('./state');
-const { insideAnyRange } = require('./versions');
+const { compareVersions } = require('./versions');
 
 const POLICIES = ['weighted', 'baseline'];
 
@@ -14,10 +14,46 @@ const UNEXPLOITED_LIKELIHOOD_WEIGHT = 3;
 // How far ahead to look for a deployment's next plannable day (windows and freezes).
 const PLANNABLE_SEARCH_DAYS = 60;
 
+// --- which versions each advisory covers ----------------------------------------------------
+
+/** Index of the first entry in an ascending {parsed} list that is not older than `version`. */
+function firstIndexNotOlderThan(list, version) {
+  let lo = 0;
+  let hi = list.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (compareVersions(list[mid].parsed, version) < 0) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
 /**
- * For one package: its released versions (with yank flags), its advisories, and which
- * versions each advisory covers. Releases, yanks and advisories only ever grow, so their
- * counts identify the content.
+ * The versions an advisory covers, as sorted, disjoint [lo, hi) index intervals of the
+ * package's ascending release list: a range covers a contiguous run of versions.
+ */
+function coveredIntervals(versions, ranges) {
+  const found = [];
+  for (const range of ranges) {
+    const lo = range.introduced === null ? 0 : firstIndexNotOlderThan(versions, range.introduced);
+    const hi = range.fixed === null ? versions.length : firstIndexNotOlderThan(versions, range.fixed);
+    if (lo < hi) found.push([lo, hi]);
+  }
+  found.sort((a, b) => a[0] - b[0]);
+  const merged = [];
+  for (const [lo, hi] of found) {
+    const last = merged[merged.length - 1];
+    if (last && lo <= last[1]) last[1] = Math.max(last[1], hi);
+    else merged.push([lo, hi]);
+  }
+  return merged;
+}
+
+/**
+ * For one package: its released versions (with yank flags), its advisories, the versions
+ * each advisory covers (as intervals and as a lookup column), and segments of consecutive
+ * versions covered by exactly the same advisories. Releases, yanks and advisories only ever
+ * grow, so their counts identify the content.
  */
 function packageMatrix(state, key, cache) {
   const versions = state.releasedVersions(key);
@@ -26,19 +62,21 @@ function packageMatrix(state, key, cache) {
   const cached = cache.get(key);
   if (cached && cached.stamp === stamp) return cached;
 
-  const covers = advisories.map((advisory) => {
+  const intervals = advisories.map((advisory) => coveredIntervals(versions, advisory.parsedRanges));
+  const covers = intervals.map((list) => {
     const column = new Uint8Array(versions.length);
-    versions.forEach((v, i) => { column[i] = insideAnyRange(v.parsed, advisory.parsedRanges) ? 1 : 0; });
+    for (const [lo, hi] of list) column.fill(1, lo, hi);
     return column;
   });
-  // Consecutive versions covered by exactly the same advisories share a segment id.
-  const segment = new Uint32Array(versions.length);
-  for (let i = 1; i < versions.length; i += 1) {
-    const differs = covers.some((column) => column[i] !== column[i - 1]);
-    segment[i] = segment[i - 1] + (differs ? 1 : 0);
+  // Coverage changes only where some advisory's interval starts or ends.
+  const changes = new Uint8Array(versions.length + 1);
+  for (const list of intervals) {
+    for (const [lo, hi] of list) { changes[lo] = 1; changes[hi] = 1; }
   }
+  const segment = new Uint32Array(versions.length);
+  for (let i = 1; i < versions.length; i += 1) segment[i] = segment[i - 1] + changes[i];
   const indexOf = new Map(advisories.map((a, i) => [a.advisory_id, i]));
-  const matrix = { stamp, versions, advisories, covers, segment, indexOf };
+  const matrix = { stamp, versions, advisories, intervals, covers, segment, indexOf };
   cache.set(key, matrix);
   return matrix;
 }
@@ -59,18 +97,19 @@ class PlanBuilder {
   constructor(slots) {
     this.slots = slots;
     this.used = 0;
-    this.groups = new Set();
+    this.groupsByKey = new Map();
     this.pairs = new Set();
     this.upgrades = [];
   }
 
-  /** Slots that upgrading package `key` to version index `index` would add: 0 or 1. */
-  cost(ecosystem, key, index) {
-    return sharesSlots(ecosystem) && this.groups.has(`${key}#${index}`) ? 0 : 1;
+  /** Version indexes of package `key` already on the plan. */
+  plannedIndexes(key) {
+    return this.groupsByKey.get(key) || new Set();
   }
 
-  fits(ecosystem, key, index) {
-    return this.used + this.cost(ecosystem, key, index) <= this.slots;
+  /** Slots that upgrading package `key` to version index `index` would add: 0 or 1. */
+  cost(ecosystem, key, index) {
+    return sharesSlots(ecosystem) && this.plannedIndexes(key).has(index) ? 0 : 1;
   }
 
   has(depId, key) {
@@ -79,7 +118,8 @@ class PlanBuilder {
 
   add(dep, running, key, index, versionText) {
     this.used += this.cost(running.ecosystem, key, index);
-    this.groups.add(`${key}#${index}`);
+    if (!this.groupsByKey.has(key)) this.groupsByKey.set(key, new Set());
+    this.groupsByKey.get(key).add(index);
     this.pairs.add(`${dep.deployment_id}\u0000${key}`);
     this.upgrades.push({
       deployment_id: dep.deployment_id,
@@ -91,6 +131,28 @@ class PlanBuilder {
 }
 
 // --- the starting policy ------------------------------------------------------------------
+
+/** The oldest release at or after `start` that `column` does not cover and is not yanked. */
+function firstCloser(matrix, column, start) {
+  for (let i = start; i < matrix.versions.length; i += 1) {
+    if (!column[i] && !matrix.versions[i].yanked) return i;
+  }
+  return -1;
+}
+
+/**
+ * The oldest closing version that keeps the plan within its slots: the oldest closer while a
+ * slot is free, otherwise the oldest closer already on the plan (it costs no slot).
+ */
+function baselineTarget(plan, running, key, matrix, column, start) {
+  if (plan.used < plan.slots) return firstCloser(matrix, column, start);
+  if (!sharesSlots(running.ecosystem)) return -1;
+  let best = -1;
+  for (const index of plan.plannedIndexes(key)) {
+    if (index >= start && !column[index] && (best === -1 || index < best)) best = index;
+  }
+  return best;
+}
 
 /**
  * The starting policy of stage 2: open exposures ranked by weight; each moves its deployment
@@ -104,12 +166,9 @@ function baselinePlan(state, day, slots, cache) {
       const matrix = packageMatrix(state, exposure.key, cache);
       const column = matrix.covers[matrix.indexOf.get(exposure.advisory_id)];
       const running = dep.packages.get(exposure.key);
-      const closers = [];
-      for (let i = firstIndexNewerThan(matrix.versions, running.parsed); i < matrix.versions.length; i += 1) {
-        if (!column[i] && !matrix.versions[i].yanked) closers.push(i);
-      }
-      if (closers.length > 0) {
-        listed.push({ weight: state.weight(dep, exposure, day), dep, exposure, running, matrix, closers });
+      const start = firstIndexNewerThan(matrix.versions, running.parsed);
+      if (firstCloser(matrix, column, start) !== -1) {
+        listed.push({ weight: state.weight(dep, exposure, day), dep, exposure, running, matrix, column, start });
       }
     }
   }
@@ -118,10 +177,10 @@ function baselinePlan(state, day, slots, cache) {
     || compareStrings(a.exposure.advisory_id, b.exposure.advisory_id));
 
   const plan = new PlanBuilder(slots);
-  for (const { dep, exposure, running, matrix, closers } of listed) {
+  for (const { dep, exposure, running, matrix, column, start } of listed) {
     if (plan.has(dep.deployment_id, exposure.key)) continue;
-    const index = closers.find((i) => plan.fits(running.ecosystem, exposure.key, i));
-    if (index !== undefined) plan.add(dep, running, exposure.key, index, matrix.versions[index].text);
+    const index = baselineTarget(plan, running, exposure.key, matrix, column, start);
+    if (index !== -1) plan.add(dep, running, exposure.key, index, matrix.versions[index].text);
   }
   return plan.upgrades;
 }
@@ -156,45 +215,53 @@ function delayCost(criticality, advisory, fixBy, day, horizon) {
 
 /**
  * The upgrades open to one deployment and package: for each set of versions that cover the
- * same advisories, its newest non-yanked release, valued as the expected weight it removes
- * net of the exposures it would open. Only versions that close an open exposure count.
+ * same advisories, its newest non-yanked release, valued as the expected weight of the open
+ * exposures it closes less that of the advisories it would newly expose. Only versions that
+ * close an open exposure count. Values come from per-interval differences, so the work is
+ * linear in the releases plus the advisories' intervals.
  */
 function upgradeOptions(state, dep, key, exposures, day, horizon, cache) {
   const matrix = packageMatrix(state, key, cache);
   const running = dep.packages.get(key);
   const start = firstIndexNewerThan(matrix.versions, running.parsed);
-  const open = exposures.map((exposure) => ({
-    column: matrix.covers[matrix.indexOf.get(exposure.advisory_id)],
-    cost: delayCost(dep.criticality, state.advisories.get(exposure.advisory_id),
-      exposure.fix_by, day, horizon),
-  }));
-  const openIds = new Set(exposures.map((e) => e.advisory_id));
-  const others = [];
-  matrix.advisories.forEach((advisory, i) => {
-    if (openIds.has(advisory.advisory_id)) return;
-    others.push({
-      column: matrix.covers[i],
-      cost: delayCost(dep.criticality, advisory, day + fixByOffset(advisory.severity), day, horizon),
-    });
+  const n = matrix.versions.length;
+  const delta = new Float64Array(n + 1);
+  const openCovering = new Int32Array(n + 1);
+  let closesAll = 0;
+  const openIds = new Set();
+  for (const exposure of exposures) {
+    const at = matrix.indexOf.get(exposure.advisory_id);
+    const cost = delayCost(dep.criticality, matrix.advisories[at], exposure.fix_by, day, horizon);
+    openIds.add(exposure.advisory_id);
+    closesAll += cost;
+    for (const [lo, hi] of matrix.intervals[at]) {
+      delta[lo] -= cost; delta[hi] += cost;
+      openCovering[lo] += 1; openCovering[hi] -= 1;
+    }
+  }
+  matrix.advisories.forEach((advisory, at) => {
+    if (openIds.has(advisory.advisory_id) || matrix.intervals[at].length === 0) return;
+    const cost = delayCost(dep.criticality, advisory, day + fixByOffset(advisory.severity), day, horizon);
+    for (const [lo, hi] of matrix.intervals[at]) { delta[lo] -= cost; delta[hi] += cost; }
   });
+  const value = new Float64Array(n);
+  const covering = new Int32Array(n);
+  let runningValue = closesAll;
+  let runningCovering = 0;
+  for (let i = 0; i < n; i += 1) {
+    runningValue += delta[i];
+    runningCovering += openCovering[i];
+    value[i] = runningValue;
+    covering[i] = runningCovering;
+  }
 
   const options = [];
   let lastSegment = -1;
   // Newest first: within a segment every version has the same effect, so keep the newest.
-  for (let i = matrix.versions.length - 1; i >= start; i -= 1) {
+  for (let i = n - 1; i >= start; i -= 1) {
     if (matrix.versions[i].yanked || matrix.segment[i] === lastSegment) continue;
     lastSegment = matrix.segment[i];
-    let closes = 0;
-    let closesAny = false;
-    for (const { column, cost } of open) {
-      if (!column[i]) { closes += cost; closesAny = true; }
-    }
-    if (!closesAny) continue;
-    let opens = 0;
-    for (const { column, cost } of others) {
-      if (column[i]) opens += cost;
-    }
-    options.push({ index: i, value: closes - opens });
+    if (covering[i] < exposures.length) options.push({ index: i, value: value[i] });
   }
   return { matrix, running, options };
 }
@@ -226,7 +293,9 @@ function buildGroups(pairs) {
   const groups = new Map();
   const join = (id, pair, option) => {
     if (!groups.has(id)) {
-      groups.set(id, { id, key: pair.key, index: option.index, members: [], taken: false });
+      groups.set(id, {
+        id, key: pair.key, index: option.index, shared: sharesSlots(pair.running.ecosystem), members: [], taken: false,
+      });
     }
     groups.get(id).members.push({ pair, value: option.value });
   };
@@ -241,7 +310,7 @@ function buildGroups(pairs) {
   return [...groups.values()];
 }
 
-/** What taking a group would add now: its unassigned members, and their summed value. */
+/** What taking a group would add now: its unassigned members' summed value, and their count. */
 function groupGain(group, positiveOnly) {
   let value = 0;
   let count = 0;
@@ -253,33 +322,78 @@ function groupGain(group, positiveOnly) {
   return { value, count };
 }
 
-function compareGroups(a, b) {
-  return compareStrings(a.key, b.key) || (a.index - b.index) || compareStrings(a.id, b.id);
+/** Higher gain first; ties by package, then version index, then id, so plans are deterministic. */
+function before(a, b) {
+  if (a.value !== b.value) return a.value > b.value;
+  return (compareStrings(a.group.key, b.group.key) || (a.group.index - b.group.index)
+    || compareStrings(a.group.id, b.group.id)) < 0;
 }
 
-/** The untaken group whose members would add the most value now, or null. */
-function bestGroup(groups, positiveOnly) {
-  let best = null;
-  let bestGain = null;
-  for (const group of groups) {
-    if (group.taken) continue;
-    const gain = groupGain(group, positiveOnly);
-    if (gain.count === 0 || (positiveOnly && gain.value <= 0)) continue;
-    if (best === null || gain.value > bestGain.value
-        || (gain.value === bestGain.value && compareGroups(group, best) < 0)) {
-      best = group;
-      bestGain = gain;
+/** A binary heap of {value, group} with the entry `before` all others on top. */
+class GroupHeap {
+  constructor(entries) {
+    this.items = [];
+    for (const entry of entries) this.push(entry);
+  }
+
+  get size() {
+    return this.items.length;
+  }
+
+  push(entry) {
+    const items = this.items;
+    items.push(entry);
+    let i = items.length - 1;
+    while (i > 0) {
+      const parent = (i - 1) >> 1;
+      if (!before(items[i], items[parent])) break;
+      [items[i], items[parent]] = [items[parent], items[i]];
+      i = parent;
     }
   }
-  return best;
+
+  pop() {
+    const items = this.items;
+    const top = items[0];
+    const last = items.pop();
+    if (items.length > 0) {
+      items[0] = last;
+      let i = 0;
+      for (;;) {
+        const left = 2 * i + 1;
+        const right = left + 1;
+        let first = i;
+        if (left < items.length && before(items[left], items[first])) first = left;
+        if (right < items.length && before(items[right], items[first])) first = right;
+        if (first === i) break;
+        [items[i], items[first]] = [items[first], items[i]];
+        i = first;
+      }
+    }
+    return top;
+  }
 }
 
-/** Takes the group worth the most per slot, again and again, while slots remain. */
-function takePositiveGroups(groups, plan) {
-  while (plan.used < plan.slots) {
-    const best = bestGroup(groups, true);
-    if (best === null) return;
-    takeGroup(best, plan, true);
+/**
+ * Takes groups while slots remain, best gain first. A group's gain only changes as its
+ * members are planned elsewhere, so a popped entry is checked against its current gain and
+ * re-queued when that has changed (lazy greedy). `positiveOnly`: count and plan only the
+ * members whose upgrade is worth making.
+ */
+function takeGroups(groups, plan, positiveOnly) {
+  const qualifies = (gain) => gain.count > 0 && (!positiveOnly || gain.value > 0);
+  const heap = new GroupHeap(groups.filter((g) => !g.taken)
+    .map((group) => ({ group, ...groupGain(group, positiveOnly) }))
+    .filter(qualifies));
+  while (plan.used < plan.slots && heap.size > 0) {
+    const entry = heap.pop();
+    const gain = groupGain(entry.group, positiveOnly);
+    if (!qualifies(gain)) continue;
+    if (gain.value !== entry.value) {
+      heap.push({ group: entry.group, ...gain });
+      continue;
+    }
+    takeGroup(entry.group, plan, positiveOnly);
   }
 }
 
@@ -297,13 +411,13 @@ function assign(pair, group, plan) {
 }
 
 /**
- * Unassigned deployments join a version already on the plan, which costs no slot, at the
+ * Unplanned deployments join a version already on the plan, which costs no slot, at the
  * best such version for them. `positiveOnly`: only when that upgrade is worth making.
  */
 function joinTakenGroups(groups, plan, positiveOnly) {
   const choice = new Map();
   for (const group of groups) {
-    if (!group.taken || !sharesSlots(group.members[0].pair.running.ecosystem)) continue;
+    if (!group.taken || !group.shared) continue;
     for (const member of group.members) {
       if (member.pair.assigned || (positiveOnly && member.value <= 0)) continue;
       const current = choice.get(member.pair);
@@ -319,19 +433,17 @@ function joinTakenGroups(groups, plan, positiveOnly) {
  * worth the most per slot, where one slot moves every deployment of a shared-slot package to
  * the same version. Deployments then join versions already planned for free. While slots
  * remain, every other deployment and package with a closable exposure is planned too (§1
- * rule 4), preferring free joins.
+ * rule 4), joining planned versions first.
  */
 function weightedPlan(state, day, slots, cache) {
   const pairs = collectPairs(state, day, cache);
   const groups = buildGroups(pairs);
   const plan = new PlanBuilder(slots);
-  takePositiveGroups(groups, plan);
+  takeGroups(groups, plan, true);
   joinTakenGroups(groups, plan, true);
-  while (plan.used < plan.slots) {
+  if (plan.used < plan.slots) {
     joinTakenGroups(groups, plan, false);
-    const best = bestGroup(groups, false);
-    if (best === null) break;
-    takeGroup(best, plan, false);
+    takeGroups(groups, plan, false);
   }
   joinTakenGroups(groups, plan, true);
   return plan.upgrades;
