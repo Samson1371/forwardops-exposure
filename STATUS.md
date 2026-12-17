@@ -1,7 +1,7 @@
 # STATUS.md
 Owner: Lead. Updated after every report.
 Started: 2026-12-16 22:38 UTC   Deadline: none given
-Now: stage 1 attempt 1 failed on review R1; FIX sent to Developer
+Now: stage 1 attempt 2: waiting on Verifier and Reviewer at c53f4fc
 
 ## Stages
 | Stage | State | Opened (UTC) | Passed (UTC) | Pass commit | Tag |
@@ -19,11 +19,12 @@ Now: stage 1 attempt 1 failed on review R1; FIX sent to Developer
 | Stage | Attempt | Commit | Verifier | Reviewer |
 |---|---|---|---|---|
 | 1 | 1 | 7959e4f | PASS (verify/VERIFY-1-1.md: 8/8 isolated, 771/771 own, OBJ mean 53.0) | CHANGES (R1 crash on malformed target; review/REVIEW-1-1.md) |
+| 1 | 2 | c53f4fc | pending | pending |
 
 ## Open orders
 | To | What | Commit | Sent (UTC) | Chased |
 |---|---|---|---|---|
-| Developer | FIX stage 1 attempt 1 (R1 crash on malformed target) | 7959e4f | 2026-12-17 00:09 | |
+| Reviewer, Verifier | CHECK stage 1 attempt 2 (3 parts) | c53f4fc | 2026-12-17 00:11 | |
 
 ## Non-blocking review notes
 (Prep done: Reviewer review/CHECKLIST-1.md @ 2ece263; Verifier verify/checks/s1_*.py @ 82d48a6. Rulings: A9, AC-1.38 export 1 s.)
