@@ -368,6 +368,15 @@ def g_eco_filter(c, rec, a):
     for bv in ["", "Plain", "pip", "plain ", "PLAIN", "x"]:
         r = ctx.get("/exposures?ecosystem=" + q(bv))
         rec.expect("AC-2.5", f"GET /exposures?ecosystem={bv!r} -> 422", r, 422, "validation_failed")
+    # ruling A17: the ecosystem value check (422) comes before deployment_id existence/ownership (404)
+    rec.expect("AC-2.5", "A17: invalid ecosystem + unknown deployment_id -> 422",
+               ctx.get("/exposures?ecosystem=Plain&deployment_id=nope"), 422, "validation_failed")
+    rec.expect("AC-2.5", "A17: invalid ecosystem + another team's deployment (team t1) -> 422",
+               ctx.get("/exposures?ecosystem=x&deployment_id=d10", who="t1"), 422, "validation_failed")
+    rec.expect("AC-2.5", "valid ecosystem + unknown deployment_id -> 404",
+               ctx.get("/exposures?ecosystem=wren&deployment_id=nope"), 404, "not_found")
+    rec.expect("AC-2.5", "valid ecosystem + another team's deployment (team t1) -> 404",
+               ctx.get("/exposures?ecosystem=wren&deployment_id=d10", who="t1"), 404, "not_found")
     r = ctx.get("/exposures?ecosystem=wren&ecosystem=wren")
     rec.note("AC-2.5", "repeated ecosystem parameter (not specified)", r.short()[:120])
 
