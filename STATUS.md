@@ -1,19 +1,20 @@
 # STATUS.md
 Owner: Lead. Updated after every report.
 Started: 2026-12-16 22:38 UTC (stage 1 job); stage 2 job 2026-12-17 04:32 UTC   Deadline: none given
-Now: stage 2 attempt 1: Reviewer CHANGES (R1) at b4916ba; waiting on Verifier before FIX
+Now: stage 2 attempt 1 failed (AC-2.29 / R1); FIX sent to Developer
 
 ## Stages
 | Stage | State | Opened (UTC) | Passed (UTC) | Pass commit | Tag |
 |---|---|---|---|---|---|
 | 1 | passed, folder frozen | 2026-12-16 22:38 | 2026-12-17 00:26 | c53f4fc | stage-1-pass (pushed) |
-| 2 | checking | 2026-12-17 04:32 | | | |
+| 2 | fixing | 2026-12-17 04:32 | | | |
 
 ## Acceptance criteria (current stage)
 | AC | State | Commit | Evidence |
 |---|---|---|---|
-| AC-2.1 .. AC-2.38 | checking | b4916ba | |
-| OBJ-2.1 | checking | b4916ba | Dev pre-check seeds 1-6 mean 61.1 (not evidence) |
+| AC-2.1 .. AC-2.28, AC-2.30 .. AC-2.38 | pass | b4916ba | verify/VERIFY-2-1.md, review/REVIEW-2-1.md |
+| AC-2.29 | fail -> building | b4916ba | empty token: no error shown (VERIFY-2-1, REVIEW-2-1 R1) |
+| OBJ-2.1 | pass | b4916ba | seeds 1-5, 11-15: mean 60.7, min 53.4, no WorldError (VERIFY-2-1) |
 
 (Stage 1: AC-1.1..AC-1.39 and OBJ-1.1 pass at c53f4fc; verify/VERIFY-1-2.md, review/REVIEW-1-2.md.)
 
@@ -22,14 +23,15 @@ Now: stage 2 attempt 1: Reviewer CHANGES (R1) at b4916ba; waiting on Verifier be
 |---|---|---|---|---|
 | 1 | 1 | 7959e4f | PASS (verify/VERIFY-1-1.md: 8/8 isolated, 771/771 own, OBJ mean 53.0) | CHANGES (R1 crash on malformed target; review/REVIEW-1-1.md) |
 | 1 | 2 | c53f4fc | PASS (verify/VERIFY-1-2.md: 8/8 isolated, 834/834 own, OBJ mean 53.0) | OK (review/REVIEW-1-2.md) |
-| 2 | 1 | b4916ba | pending | CHANGES (R1 empty token: `required` blocks submit, error hidden, fleet stays shown; AC-2.29; review/REVIEW-2-1.md @ ded92e0) |
+| 2 | 1 | b4916ba | FAIL (AC-2.29 empty token shows no error; all else PASS: 8/8+12/12 isolated, 605+830 own rows, OBJ mean 60.7 min 53.4; verify/VERIFY-2-1.md @ 881cac0) | CHANGES (R1 empty token: `required` blocks submit, error hidden, fleet stays shown; AC-2.29; review/REVIEW-2-1.md @ ded92e0) |
 
 ## Open orders
 | To | What | Commit | Sent (UTC) | Chased |
 |---|---|---|---|---|
 | Developer | BUILD stage 2: READY FOR CHECK b4916ba | base a84b6a9 | 2026-12-17 04:45 | closed 05:40 |
 | Reviewer | CHECK stage 2 attempt 1: REVIEW CHANGES (ded92e0) | b4916ba | 2026-12-17 05:42 | closed |
-| Verifier | CHECK stage 2 attempt 1 | b4916ba | 2026-12-17 05:42 | |
+| Verifier | CHECK stage 2 attempt 1: VERIFY FAIL (881cac0) | b4916ba | 2026-12-17 05:42 | closed |
+| Developer | FIX stage 2 attempt 1 (AC-2.29 / R1 empty token) | b4916ba | 2026-12-17 06:07 | |
 | Reviewer | PREP stage 2 checklist: DONE a9c8161 (review/CHECKLIST-2.md) | a84b6a9 | 2026-12-17 04:45 | closed |
 | Verifier | PREP stage 2 own checks: DONE 33807e4 (verify/checks/s2_*) | a84b6a9 | 2026-12-17 04:45 | closed |
 
