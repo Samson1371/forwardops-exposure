@@ -3,7 +3,9 @@
 Commit: `fce812f77c808f6ae142394362834327bb74208b`, folder `stage-3/`. ACs from PLAN.md @ 0c82279
 (AC-3.1..AC-3.18, OBJ-3.1, A18..A24 with the A24 ruling), unchanged since attempt 1.
 `git diff --quiet fce812f 1cb90b7 -- stage-1 stage-2 stage-3` succeeds (HEAD 1cb90b7 adds only STATUS.md), so every
-run below tests the product code of fce812f. Since attempt 1 (3d91c03), only `stage-3/src` (app.js, export-ledger.js,
+run below tests the product code of fce812f. The harness ran at 01:32 to 01:33 local (working tree, before any
+uncommitted edit; the first is dated 02:03). Every container is built by svc.sh from a clean clone checked out at
+fce812f, so the Developer's later uncommitted edits in stage-3/ are not in any result here. Since attempt 1 (3d91c03), only `stage-3/src` (app.js, export-ledger.js,
 journal.js, policy.js, requirements.js, state.js) and `stage-3/test` changed.
 
 ## 1. The job's checks
@@ -144,8 +146,9 @@ Run 3 had one plan over the limit. On day 3 (slots 1,000, 35,405 open exposures,
 - 3 times cold, after an export: 696, 726 and 729 ms.
 - 12 times after re-importing the same state: 508 to 864 ms.
 
-Files: `probe-plan-seed29-day3*.txt`. So this plan costs about 0.5 to 0.86 s, and the 1,147 ms run happened once. I
-cannot rule out other load on the machine during run 3. Plans are the endpoint closest to the limit at volume, with
+Files: `probe-plan-seed29-day3*.txt`. So this plan costs about 0.5 to 0.86 s, and the 1,147 ms run happened once. Run 3
+started at 02:28 local. Uncommitted edits to stage-3/src and stage-3/test are dated 02:03 to 02:26, so the Developer
+was working on the machine around then, and other load during run 3 is possible. Plans are the endpoint closest to the limit at volume, with
 a p95 of about 400 ms and a max of 768 to 822 ms in the clean runs. This intermittent overrun alone would be the same
 call as attempt 1. The chain shapes in section 3 are not intermittent.
 
