@@ -1,7 +1,7 @@
 # STATUS.md
 Owner: Lead. Updated after every report.
 Started: 2026-12-16 22:38 UTC (stage 1 job); stage 2 job 2026-12-17 04:32 UTC; stage 3 job 2026-12-18 04:17 UTC   Deadline: none given
-Now: stage 3 attempt 1: waiting on Verifier and Reviewer at d945085.
+Now: stage 3 attempt 1: waiting on Verifier and Reviewer at 3d91c03 (test-only commit on top of d945085; CHECK amended 05:31).
 
 ## Stages
 | Stage | State | Opened (UTC) | Passed (UTC) | Pass commit | Tag |
@@ -26,12 +26,12 @@ Now: stage 3 attempt 1: waiting on Verifier and Reviewer at d945085.
 | 1 | 2 | c53f4fc | PASS (verify/VERIFY-1-2.md: 8/8 isolated, 834/834 own, OBJ mean 53.0) | OK (review/REVIEW-1-2.md) |
 | 2 | 1 | b4916ba | FAIL (AC-2.29 empty token shows no error; all else PASS; verify/VERIFY-2-1.md @ 881cac0) | CHANGES (R1 empty token; AC-2.29; review/REVIEW-2-1.md @ ded92e0) |
 | 2 | 2 | aee8174 | PASS (8/8+12/12 isolated; AC-2.29 fixed; verify/VERIFY-2-2.md @ 898a6b7) | OK (R1 fixed; review/REVIEW-2-2.md @ 394bb9e) |
-| 3 | 1 | d945085 | pending | pending |
+| 3 | 1 | 3d91c03 (d945085 + test only) | pending | pending |
 
 ## Open orders
 | To | What | Commit | Sent (UTC) | Chased |
 |---|---|---|---|---|
-| Reviewer, Verifier | CHECK stage 3 attempt 1 | d945085 | 2026-12-18 05:30 | |
+| Reviewer, Verifier | CHECK stage 3 attempt 1 (amended to 3d91c03 at 05:31) | 3d91c03 | 2026-12-18 05:30 | |
 
 Closed stage 3 orders: BUILD (sent 04:22, READY 05:29 at d945085: fast check 8/8, 12/12, 6/6, claimed stage 3; npm test 69/69). PREP Reviewer (sent 04:22, DONE 04:26 at ecd8f35 review/CHECKLIST-3.md; no AC objections; risk points forwarded to Developer as BUILD addendum). PREP Verifier (sent 04:22, DONE 05:17 at d5dbe4e; question on A24 answered by RULING 05:18, PLAN.md 0c82279).
 Closed earlier orders: stages 1 and 2, all answered within 20 min.
