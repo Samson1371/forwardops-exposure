@@ -1,7 +1,7 @@
 # STATUS.md
 Owner: Lead. Updated after every report.
 Started: 2026-12-16 22:38 UTC (stage 1 job); stage 2 job 2026-12-17 04:32 UTC; stage 3 job 2026-12-18 04:17 UTC   Deadline: none given
-Now: stage 3 round 4 build in progress (fresh BUILD 13:12); RULING 13:24: starting policy stays exact, its 1 s limit only on full-volume quarters (AC-3.16b, PLAN.md 6d1d531).
+Now: stage 3 round 4 build in progress (Developer commits up to 8d6ae25; dense W=50 slots 1000 still ~1.0-1.4 s, rest under 1 s); waiting for READY FOR CHECK.
 
 ## Stages
 | Stage | State | Opened (UTC) | Passed (UTC) | Pass commit | Tag |
