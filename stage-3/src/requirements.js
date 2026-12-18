@@ -96,6 +96,9 @@ function runningRelease(dep, key) {
   return running ? running.release : null;
 }
 
+// Targets found over the budget, one at a time, before the search checks them all at once.
+const TARGETS_BEFORE_BUDGET_CHECK = 4;
+
 /** How a branch of the search ended, as bits: FOUND, or why it found nothing. */
 const FOUND = 1;
 const COST_LIMITED = 2;
@@ -340,9 +343,37 @@ function searchUpgradeSet(options) {
   const open = targets.filter((target) => graph.allows(base, key, target));
   // Only a search limited in size has a use for the bound, and it costs a narrowing per target.
   if (narrowEach && maxSize !== Infinity) outcome.atLeast = smallestPossible(open);
+  /**
+   * Whether every target is over the budget, read at once from the values with the key
+   * moved to any of them: whichever target a set holds, the packages whose running release
+   * those values rule out move as well. The slots those force are kept with the planned
+   * upgrades' node, as other exposures of the package often have the same targets.
+   */
+  const everyTargetOverBudget = () => {
+    const id = `${key}\n${open.join('\n')}`;
+    let slots = node.forcedSlots.get(id);
+    if (slots === undefined) {
+      const moved = graph.restrictTo(base, key, open);
+      slots = moved ? graph.forcedMoves(moved, (name) => name === key || planned.has(name), leastCost).slots : Infinity;
+      node.forcedSlots.set(id, slots);
+    }
+    return Math.min(...open.map((target) => cost(key, target))) + slots > budget;
+  };
+  let overBudgetSoFar = 0;
+  let budgetChecked = false;
+  const narrowingsBefore = outcome.narrowings;
   for (const release of rank ? byRank(open, (target) => rank(key, target)) : open) {
     const status = explore(base, key, release);
     if (status & (FOUND | VISIT_LIMITED)) break;
+    // Targets found over the budget one narrowing after another: the rest are likely to be
+    // too, and one narrowing can show it for all of them. Searches that settle targets
+    // without narrowing (from what earlier searches found) are not worth the narrowing.
+    if (narrowEach && status === COST_LIMITED && budget !== Infinity) overBudgetSoFar += 1;
+    if (!budgetChecked && overBudgetSoFar >= TARGETS_BEFORE_BUDGET_CHECK
+      && outcome.narrowings - narrowingsBefore >= TARGETS_BEFORE_BUDGET_CHECK) {
+      budgetChecked = true;
+      if (everyTargetOverBudget()) break;
+    }
   }
   outcome.visits = visits;
   return outcome;
@@ -1237,6 +1268,7 @@ class RequirementGraph {
 function trieNode(parent, name, release) {
   return {
     parent, name, release, values: undefined, next: new Map(), targets: new Map(), holds: undefined, ruledOut: [],
+    forcedSlots: new Map(),
   };
 }
 
