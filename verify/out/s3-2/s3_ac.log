@@ -1,0 +1,43 @@
+== req
+   0.4s
+== via
+   0.3s
+== rules
+   1.4s
+== asof
+   1.3s
+== model
+   16.7s
+== start
+   16.8s
+== import2
+   0.7s
+== import1
+   0.2s
+== export3
+   0.8s
+== restart
+   4.0s
+== conc
+   0.9s
+
+== verdict per AC
+AC-3.1    PASS
+AC-3.2    PASS
+AC-3.3    PASS
+AC-3.4    PASS
+AC-3.5    PASS
+AC-3.6    PASS
+AC-3.7    PASS
+AC-3.8    PASS
+AC-3.9    PASS
+AC-3.10   PASS
+AC-3.11   PASS
+AC-3.12   PASS
+AC-3.13   PASS
+AC-3.14   PASS
+AC-3.15   PASS
+AC-3.17   PASS
+AC-3.18   PASS
+
+rows: {'PASS': 499, 'FAIL': 0, 'NOTE': 0}  time 43s  transport errors: 3

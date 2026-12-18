@@ -46,6 +46,8 @@ def main():
     ap.add_argument("--freezes-per-day", type=int, default=4)
     ap.add_argument("--rule4-sample", type=int, default=30)
     ap.add_argument("--exports", type=int, default=3)
+    ap.add_argument("--probe-plan-day", type=int, default=-1, help="diagnostics: repeat that day's plan and stop")
+    ap.add_argument("--probe-repeat", type=int, default=5)
     ap.add_argument("--out")
     ap.add_argument("--fake", action="store_true", help="self-check against s3_fake (not evidence)")
     a = ap.parse_args()
@@ -196,6 +198,20 @@ def main():
                 ctx.m.ev_freeze(x[0], x[1], x[2], day)
                 nfreeze += 1
         slots = rnd.choice(slot_choices)
+        if a.probe_plan_day == day:
+            # diagnostics: the same plan request on the same state, a.probe_repeat times (state restored by import)
+            if a.probe_repeat == 0:   # exactly as the quarter would ask it, nothing in between
+                rp = ctx.post("/plans", {"day": day, "slots": slots}, "ops")
+                print(f"probe day {day} slots {slots} as in the quarter: plan {rp.status} {rp.ms:.1f} ms", flush=True)
+                return 0
+            doc = c.call("GET", "/_test/export", timeout=30)
+            for i in range(a.probe_repeat):   # try 1 runs on the state as the quarter left it (no import first)
+                ri = c.call("POST", "/_test/import", raw=doc.text, timeout=30) if i else doc
+                rp = ctx.post("/plans", {"day": day, "slots": slots}, "ops")
+                n_up = len(rp.body["plan"]["upgrades"]) if rp.status == 201 else None
+                print(f"probe day {day} slots {slots} try {i + 1}: import {ri.status}, plan {rp.status} "
+                      f"{rp.ms:.1f} ms, {n_up} upgrades, open {len(ctx.m.exp)}", flush=True)
+            return 0
         r = ctx.plan(day, slots)
         chk([r], 201, f"plan day {day}")
         if r.status != 201:

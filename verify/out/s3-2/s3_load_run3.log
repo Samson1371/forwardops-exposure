@@ -1,0 +1,11 @@
+setup done: 35405 open exposures, 8s
+  SLOW plan day 3 POST /plans 1147 ms
+day 45: 16332 open, plans 43, viol 0, model diffs 0, as_of reads 378, 138s
+day 90: 14889 open, plans 88, viol 0, model diffs 0, as_of reads 756, 305s
+day 135: 13914 open, plans 133, viol 0, model diffs 0, as_of reads 1134, 616s
+day 179: 13243 open, plans 177, viol 0, model diffs 0, as_of reads 1470, 1017s
+  FAIL AC-3.16  no request during the quarter took 1 s or more | expected none | got [('plan day 3', 'POST', '/plans', 1147)]
+  FAIL AC-3.16  POST /plans: n=178 median 111.9 p95 403.6 max 1146.7 ms | expected < 1000 ms | got 1146.7
+
+rows {'PASS': 28, 'FAIL': 2, 'NOTE': 0}  slow endpoints ['POST /plans']  total 1053s
+vs3 238.6MiB / 3GiB

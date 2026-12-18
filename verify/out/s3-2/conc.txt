@@ -1,0 +1,4 @@
+weighted fleet 1 x 30 packages, 99 newer versions, 1 advisories: 1 plan + 49 reads in flight: 49 of 50 took >= 1 s; max [('GET /summary', 3180), ('GET /summary', 3180), ('GET /deployments/d000', 3180)]
+rows {'PASS': 0, 'FAIL': 1, 'NOTE': 0}
+baseline fleet 1 x 30 packages, 99 newer versions, 1 advisories: 1 plan + 49 reads in flight: 50 of 50 took >= 1 s; max [('GET /summary', 2927), ('GET /exposures', 2927), ('GET /deployments/d000', 2927)]
+rows {'PASS': 0, 'FAIL': 1, 'NOTE': 0}

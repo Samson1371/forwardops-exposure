@@ -1,0 +1,9 @@
+curl: (56) Recv failure: Connection reset by peer
+healthy after .539101738 s
+setup done: 35405 open exposures, 5s
+probe day 3 slots 1000 try 1: import 204, plan 201 729.5 ms, 2094 upgrades, open 35405
+probe day 3 slots 1000 try 2: import 204, plan 201 609.0 ms, 2094 upgrades, open 35405
+probe day 3 slots 1000 try 3: import 204, plan 201 623.8 ms, 2094 upgrades, open 35405
+probe day 3 slots 1000 try 4: import 204, plan 201 591.5 ms, 2094 upgrades, open 35405
+probe day 3 slots 1000 try 5: import 204, plan 201 508.3 ms, 2094 upgrades, open 35405
+probe day 3 slots 1000 try 6: import 204, plan 201 521.5 ms, 2094 upgrades, open 35405

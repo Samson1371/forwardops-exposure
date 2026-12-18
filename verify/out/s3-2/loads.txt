@@ -1,0 +1,6 @@
+curl: (56) Recv failure: Connection reset by peer
+healthy after .558372656 s
+s3_load_run2 exit 0
+curl: (56) Recv failure: Connection reset by peer
+healthy after .266087471 s
+s3_load_run3 exit 1

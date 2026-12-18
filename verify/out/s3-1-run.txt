@@ -1,0 +1,28 @@
+images df-verify-stage-3:3d91c03 df-verify-stage-2:aee8174 df-verify-stage-1:c53f4fc
+curl: (56) Recv failure: Connection reset by peer
+healthy after .447102876 s
+curl: (56) Recv failure: Connection reset by peer
+healthy after .289669735 s
+curl: (56) Recv failure: Connection reset by peer
+healthy after .314023044 s
+curl: (56) Recv failure: Connection reset by peer
+healthy after .296493051 s
+[PORT=18081 EXPOSURE_POLICY=baseline PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin NODE_VERSION=22.24.0 YARN_VERSION=1.22.22 NODE_ENV=production DATA_DIR=/data]
+selftest exit 0
+s1_ac compat exit 0
+s2_ac compat exit 0
+s3_ac exit 1
+s2_dash exit 0
+s3_load exit 1
+rows: {'PASS': 830, 'FAIL': 0, 'NOTE': 6}  time 23s  transport errors: 7
+rows: {'PASS': 569, 'FAIL': 0, 'NOTE': 2}  time 36s  transport errors: 4
+rows {'PASS': 33, 'FAIL': 0, 'NOTE': 0}
+  FAIL SETUP    group via aborted | expected group runs to the end | got SetupError: scan: expected 200, got 409 {"error":{"code":"unknown_release","message":"wren api 1.0.1 has not been released"}} @ 162
+  FAIL AC-3.9   seed 3 step 10: as_of 10 (H 10) | expected legal, full, == model | got ops listing: page after=None: 422 {"error":{"code":"validation_failed","message":"as_of must be a day from 0 to 6"}} | summary?as_of=10 got 422 {"error":{"code":"validation_failed","message":"as_of must be a day from 0 to 6"}} expected {'day': 10, 'open_exposures': 0, 'overdue': 0, 'exploited_open': 0, 'risk': 0}
+  FAIL SETUP    group export3 aborted | expected group runs to the end | got SetupError: scan: expected 200, got 409 {"error":{"code":"unknown_release","message":"wren zz 1.0.0 has not been released"}} @ 162
+AC-3.9    FAIL
+rows: {'PASS': 481, 'FAIL': 3, 'NOTE': 0}  time 61s  transport errors: 3
+  FAIL AC-3.16  export at volume with history within 1 s (max of 3) | expected <1000 ms | got [1043, 714, 683] ms, 17817271 bytes
+  FAIL AC-3.16  GET /_test/export: n=3 median 714.0 p95 1042.6 max 1042.6 ms | expected < 1000 ms | got 1042.6
+  FAIL AC-3.16  POST /deployments/{id}/scans: n=6238 median 117.1 p95 409.8 max 1567.6 ms | expected < 1000 ms | got 1567.6
+rows {'PASS': 26, 'FAIL': 3, 'NOTE': 0}  slow endpoints ['GET /_test/export', 'POST /deployments/{id}/scans']  total 1324s

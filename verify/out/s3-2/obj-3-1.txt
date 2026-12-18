@@ -1,0 +1,18 @@
+curl: (56) Recv failure: Connection reset by peer
+healthy after .601850004 s
+curl: (56) Recv failure: Connection reset by peer
+healthy after .272798189 s
+[PORT=8081 EXPOSURE_POLICY=baseline PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin NODE_VERSION=22.24.0 YARN_VERSION=1.22.22 NODE_ENV=production DATA_DIR=/data]
+| seed | profile | start loss | own loss | score | note |
+|---|---|---|---|---|---|
+| 1 | standard | 226395759 | 97674261 | 56.9 | 59s / 60s |
+| 2 | standard | 188795925 | 94430116 | 50.0 | 67s / 67s |
+| 3 | standard | 152185874 | 56428848 | 62.9 | 60s / 60s |
+| 1 | shared | 323625810 | 109339049 | 66.2 | 62s / 63s |
+| 2 | shared | 317930990 | 106539350 | 66.5 | 69s / 68s |
+| 3 | shared | 249145729 | 55100387 | 77.9 | 63s / 69s |
+| 1 | staggered | 316092810 | 101961687 | 67.7 | 83s / 63s |
+| 2 | staggered | 302201889 | 97350473 | 67.8 | 69s / 69s |
+| 3 | staggered | 229803563 | 53247523 | 76.8 | 68s / 64s |
+
+mean score 65.9 over 9 seeds, min 50.0, zero-score seeds 0
