@@ -74,6 +74,6 @@ repeated with exactly the response that service gave.
 ## Checks
 
 READY: wget -q -O /dev/null http://127.0.0.1:${PORT:-8080}/health
-TEST: cd /app && node --test test/*.test.js
+TEST: cd /app && node --test --test-concurrency=1 test/*.test.js
 
 Outside Docker: `npm test` (Node.js 22 or newer).

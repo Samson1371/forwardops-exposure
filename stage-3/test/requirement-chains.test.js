@@ -81,7 +81,9 @@ async function timedPlan(svc, slots, day = 0) {
  * the next package at >= 2.0.0. The chain ends on a package no deployment runs, on nothing
  * (the rest of the chain closes it), or on b >= 2.0.0 and c >= 2.0.0, whose newer releases
  * exclude each other; filler packages x1.. complete the 30. With `distinct`, the filler runs
- * a version that differs per deployment, so no two deployments run the same releases.
+ * a version that differs per deployment, so no two deployments run the same releases. With
+ * `advisories`, only that many packages from the start of the chain have one: closing any
+ * then takes the rest of the chain, more slots than the tightest plans have.
  */
 const FLEETS = {
   'one deployment, 99 newer releases each, chain ends on a package not run': {
@@ -97,9 +99,22 @@ const FLEETS = {
     deployments: 300, newer: 10, chain: 24, end: 'pair', distinct: true,
   },
   '300 deployments, 99 newer releases each, chains that close': {
-    deployments: 300, newer: 99, chain: 29, end: 'closes',
+    deployments: 300, newer: 99, chain: 29, end: 'closes', slots: [1000, 30, 5, 4, 2],
+  },
+  '300 deployments, 99 newer releases each, chains that close, 5 advisories': {
+    deployments: 300, newer: 99, chain: 29, end: 'closes', advisories: 5, slots: [1000, 30, 5, 4, 2],
   },
 };
+
+/**
+ * The fewest slots a closing set takes: a chain package and every one after it move, all to
+ * one release each, which every deployment shares; the last package with an advisory has the
+ * shortest rest of the chain.
+ */
+function leastClosingSlots(fleet) {
+  const chainLength = fleet.chain + 1;
+  return chainLength - (Math.min(fleet.advisories || chainLength, chainLength) - 1);
+}
 
 const major = (version) => Number(version.split('.')[0]);
 
@@ -144,6 +159,7 @@ async function loadFleet(svc, fleet) {
     assert.equal((await svc.post(`/deployments/${id}/scans`, T.scanner, { day: 0, packages: scanned })).status, 200);
   }
   for (const [at, { pkg, filler }] of packages.entries()) {
+    if (fleet.advisories !== undefined && at >= fleet.advisories) break;
     // The filler's fix is one no release reaches: listed, never closable.
     assert.equal((await svc.post('/advisories', T.feed, {
       advisory_id: `F${at}`, ecosystem: 'wren', package: pkg, ranges: [{ introduced: null, fixed: filler ? '999.0.0' : '2.0.0' }],
@@ -185,13 +201,16 @@ for (const [name, fleet] of Object.entries(FLEETS)) {
       const svc = await startService({ dir, policy });
       try {
         if (!loaded) loaded = await loadFleet(svc, fleet);
-        for (const [at, slots] of [1000, 30, 5].entries()) {
-          const { upgrades, ms } = await timedPlan(svc, slots, round * 3 + at);
+        const slotSizes = fleet.slots || [1000, 30, 5];
+        for (const [at, slots] of slotSizes.entries()) {
+          const { upgrades, ms } = await timedPlan(svc, slots, round * slotSizes.length + at);
           const context = `${policy}, ${slots} slots`;
           assert.ok(ms < 1000, `${context}: ${ms} ms`);
           assertRequirementsHold(upgrades, loaded);
           if (fleet.end === 'missing') assert.deepEqual(upgrades, [], `${context}: no set exists`);
-          else assert.ok(upgrades.length > 0, `${context}: sets exist`);
+          else if (fleet.end === 'closes' && slots < leastClosingSlots(fleet)) {
+            assert.deepEqual(upgrades, [], `${context}: no closing set fits`);
+          } else assert.ok(upgrades.length > 0, `${context}: sets exist`);
           if (fleet.end === 'pair') {
             assert.ok(upgrades.every((u) => u.package === 'b' || u.package === 'c'), `${context}: only b or c can move`);
           }
