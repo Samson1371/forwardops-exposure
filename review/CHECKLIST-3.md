@@ -133,6 +133,11 @@ Core risk of the stage. Read `policy.js` (both planners) and any shared "legal" 
       unless it is in a 3.16b family or not forced by the combinatorics, e.g. linear in
       deployments). At each re-review: rerun families (2) and (3), both policies, slots
       1,000/30/5, plus a few random seeds; check no cap answers "no set" when one exists.
+- [ ] Ruling 2026-12-18 (PLAN.md at 6d1d531): AC-3.16b's 1 s applies to the default
+      (weighted) policy on families (1)-(4) and to the starting policy (baseline) on family
+      (1) only; baseline timings on families (2)-(4) are non-blocking notes. The baseline must
+      stay exact to the spec (fewest-upgrade set, no branch budget): a budget or cap in the
+      baseline set search is a blocking AC-3.15 finding.
 
 ## D. Starting policy (AC-3.15; A24)
 - [ ] Env var selects baseline vs improved; default improved; documented in RUN.md.
