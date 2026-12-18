@@ -1,0 +1,196 @@
+{
+ "format": "exposure-export",
+ "version": 2,
+ "entries": [
+  {
+   "t": "reset",
+   "b": {
+    "teams": [
+     {
+      "team_id": "t1",
+      "token": "team1-t"
+     }
+    ],
+    "deployments": [
+     {
+      "deployment_id": "d1",
+      "team_id": "t1",
+      "criticality": 3,
+      "windows": [
+       0,
+       1,
+       2,
+       3,
+       4,
+       5,
+       6
+      ]
+     },
+     {
+      "deployment_id": "d2",
+      "team_id": "t1",
+      "criticality": 2,
+      "windows": [
+       1
+      ]
+     }
+    ],
+    "feed_token": "feed-t",
+    "scanner_token": "scan-t",
+    "ops_token": "ops-t"
+   }
+  },
+  {
+   "t": "m",
+   "c": "feed",
+   "p": "/releases",
+   "k": "r1",
+   "b": {
+    "package": "libz",
+    "version": "1.0.0",
+    "day": 0
+   },
+   "s1": true
+  },
+  {
+   "t": "m",
+   "c": "feed",
+   "p": "/releases",
+   "k": "r2",
+   "b": {
+    "package": "libz",
+    "version": "1.2.0",
+    "day": 0
+   },
+   "s1": true
+  },
+  {
+   "t": "m",
+   "c": "feed",
+   "p": "/releases",
+   "k": "r3",
+   "b": {
+    "package": "libz",
+    "version": "1.2.0",
+    "day": 0
+   },
+   "s1": true
+  },
+  {
+   "t": "m",
+   "c": "feed",
+   "p": "/advisories",
+   "k": "a1",
+   "b": {
+    "advisory_id": "A1",
+    "package": "libz",
+    "ranges": [
+     {
+      "introduced": "1.0.0",
+      "fixed": "1.2.0"
+     }
+    ],
+    "severity": 75,
+    "likelihood": 120,
+    "day": 1
+   },
+   "s1": true
+  },
+  {
+   "t": "m",
+   "c": "scanner",
+   "p": "/deployments/d1/scans",
+   "k": "s1",
+   "b": {
+    "day": 1,
+    "packages": [
+     {
+      "package": "libz",
+      "version": "1.0.0"
+     }
+    ]
+   },
+   "s1": true
+  },
+  {
+   "t": "m",
+   "c": "scanner",
+   "p": "/deployments/d2/scans",
+   "k": "s2",
+   "b": {
+    "day": 1,
+    "packages": [
+     {
+      "package": "libz",
+      "version": "9.9.9"
+     }
+    ]
+   },
+   "s1": true
+  },
+  {
+   "t": "m",
+   "c": "feed",
+   "p": "/advisories/A1/exploited",
+   "k": "x1",
+   "b": {
+    "day": 2
+   },
+   "s1": true
+  },
+  {
+   "t": "m",
+   "c": "ops",
+   "p": "/deployments/d2/changes",
+   "k": "c1",
+   "b": {
+    "day": 2,
+    "criticality": 4
+   },
+   "s1": true
+  },
+  {
+   "t": "m",
+   "c": "ops",
+   "p": "/tokens",
+   "k": "t1",
+   "b": {
+    "team_id": "t1",
+    "token": "team1-new",
+    "day": 2
+   },
+   "s1": true
+  },
+  {
+   "t": "m",
+   "c": "ops",
+   "p": "/plans",
+   "k": "p1",
+   "b": {
+    "day": 3,
+    "slots": 2
+   },
+   "u": [
+    {
+     "deployment_id": "d1",
+     "package": "libz",
+     "version": "1.2.0"
+    }
+   ],
+   "s1": true
+  },
+  {
+   "t": "m",
+   "c": "feed",
+   "p": "/releases",
+   "k": "r4",
+   "b": {
+    "package": "libz",
+    "version": "1.3.0",
+    "day": 1
+   },
+   "s1": true
+  }
+ ],
+ "checksum": "43fe50452b27ba50c7c340cdc68532f758881aba5014517c24e8205072d6cc3a"
+}

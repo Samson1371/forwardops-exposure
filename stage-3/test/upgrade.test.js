@@ -134,3 +134,33 @@ test('a stage-2 import survives a restart and a stage-3 export, floor included',
     }
   } finally { await restarted.stop(); await other.stop(); }
 });
+
+// The stage-1 session imported into the stage-2 service (stage-2/ at its passing commit)
+// and exported from there.
+const CHAINED = require('./fixtures/stage1-via-stage2-export.json');
+
+test('a stage-1 quarter carried through stage 2 keeps its stage-1 responses and floor', async () => {
+  const first = await startService();
+  let exported;
+  try {
+    assert.equal((await importDocument(first, CHAINED)).status, 204);
+    for (const request of SESSION.requests) {
+      assert.deepEqual(await rawPost(first, request), { status: request.status, text: request.text },
+        `${request.path} ${request.key}`);
+    }
+    assert.equal((await first.get('/summary?as_of=2', T.ops)).status, 422);
+    assert.equal((await first.get('/summary?as_of=3', T.ops)).status, 200);
+    exported = (await first.get('/_test/export')).body;
+  } finally { await first.stop(); }
+  const restarted = await startService({ dir: first.dir });
+  const other = await startReset();
+  try {
+    assert.equal((await importDocument(other, exported)).status, 204);
+    for (const svc of [restarted, other]) {
+      for (const request of SESSION.requests) {
+        assert.deepEqual(await rawPost(svc, request), { status: request.status, text: request.text });
+      }
+      assert.equal((await svc.get('/summary?as_of=2', T.ops)).status, 422);
+    }
+  } finally { await restarted.stop(); await other.stop(); }
+});
