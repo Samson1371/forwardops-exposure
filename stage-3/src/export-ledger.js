@@ -7,7 +7,8 @@ const { canonical } = require('./validate');
  * The entries of the export document, kept ready as they are recorded: each entry's JSON text
  * and a running checksum over `domain` and the canonical form of the entry list. An export
  * at full volume then joins strings instead of serializing and hashing the whole history in
- * one go, which would hold every other request back.
+ * one go, which would hold every other request back. The price is a second copy of every
+ * entry, as text, for as long as the service runs: about 18 MB at the full data volume.
  */
 class ExportLedger {
   constructor(domain, entries = []) {
