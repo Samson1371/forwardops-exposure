@@ -1,0 +1,133 @@
+'use strict';
+
+const http = require('http');
+const { App } = require('./app');
+const { Journal } = require('./journal');
+const { makePlanner } = require('./policy');
+
+const MAX_BODY_BYTES = 64 * 1024 * 1024;
+
+function sendJson(res, status, body) {
+  if (body === null) {
+    res.writeHead(status);
+    res.end();
+    return;
+  }
+  sendText(res, status, 'application/json', JSON.stringify(body));
+}
+
+function sendText(res, status, contentType, text) {
+  res.writeHead(status, {
+    'Content-Type': contentType,
+    'Content-Length': Buffer.byteLength(text),
+  });
+  res.end(text);
+}
+
+/** Sends an App result: JSON unless it names its own content type (the dashboard page). */
+function sendResult(res, result) {
+  if (result.contentType) sendText(res, result.status, result.contentType, result.body);
+  else sendJson(res, result.status, result.body);
+}
+
+/**
+ * Last-resort guard: a failure while answering one request becomes a JSON 500 for that
+ * request and never stops the process.
+ */
+function guarded(res, work) {
+  try {
+    work();
+  } catch (err) {
+    process.stderr.write(`request failed: ${err && err.message}\n`);
+    try {
+      if (!res.headersSent) {
+        sendJson(res, 500, { error: { code: 'internal_error', message: 'the request could not be completed' } });
+      } else {
+        res.destroy();
+      }
+    } catch (_ignored) {
+      // The connection is already unusable; nothing more can be sent on it.
+    }
+  }
+}
+
+/**
+ * Splits an origin-form request target ("/path?query") into its path and query. The path
+ * is never interpreted as a URL, so "//x" stays a path, not a host. Returns null for any
+ * other form of target.
+ */
+function parseTarget(rawUrl) {
+  if (typeof rawUrl !== 'string' || !rawUrl.startsWith('/')) return null;
+  const queryStart = rawUrl.indexOf('?');
+  const pathname = queryStart === -1 ? rawUrl : rawUrl.slice(0, queryStart);
+  const query = new URLSearchParams(queryStart === -1 ? '' : rawUrl.slice(queryStart + 1));
+  return { pathname, query };
+}
+
+/**
+ * Builds the service on `dataDir`, replaying its journal first so the state is complete
+ * before the first request is answered.
+ */
+function createService({ dataDir, policy }) {
+  const journal = new Journal(dataDir);
+  const app = new App({ planner: makePlanner(policy), journal });
+  app.load(journal.readAll());
+  journal.open();
+
+  function answer(req, res, rawBody) {
+    const target = parseTarget(req.url);
+    if (!target) {
+      sendJson(res, 404, { error: { code: 'not_found', message: 'path not found' } });
+      return;
+    }
+    const result = app.handle({
+      method: req.method,
+      pathname: target.pathname,
+      query: target.query,
+      headers: req.headers,
+      rawBody,
+    });
+    journal.whenDurable(() => guarded(res, () => sendResult(res, result)));
+  }
+
+  const server = http.createServer((req, res) => {
+    const chunks = [];
+    let size = 0;
+    req.on('error', () => {});
+    req.on('data', (chunk) => {
+      size += chunk.length;
+      if (size <= MAX_BODY_BYTES) chunks.push(chunk);
+    });
+    req.on('end', () => guarded(res, () => {
+      if (size > MAX_BODY_BYTES) {
+        sendJson(res, 413, { error: { code: 'validation_failed', message: 'request body too large' } });
+        return;
+      }
+      answer(req, res, Buffer.concat(chunks).toString('utf8'));
+    }));
+  });
+  server.keepAliveTimeout = 65000;
+  return { server, app, journal };
+}
+
+function main() {
+  const port = Number(process.env.PORT || 8080);
+  const dataDir = process.env.DATA_DIR || '/data';
+  const policy = process.env.EXPOSURE_POLICY || 'weighted';
+  const { server, journal } = createService({ dataDir, policy });
+  server.listen(port, '0.0.0.0', () => {
+    process.stdout.write(`exposure listening on ${port} (policy ${policy})\n`);
+  });
+  // Running as PID 1 in a container, so stop promptly on SIGTERM; every acknowledged
+  // change is already on disk.
+  for (const signal of ['SIGTERM', 'SIGINT']) {
+    process.on(signal, () => {
+      journal.close();
+      process.exit(0);
+    });
+  }
+}
+
+if (require.main === module) main();
+
+module.exports = { createService };
