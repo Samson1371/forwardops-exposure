@@ -1,0 +1,11 @@
+setup done: 35440 open exposures, 23s
+day 45: 15653 open, plans 43, viol 0, model diffs 0, as_of reads 378, 179s
+day 90: 14406 open, plans 88, viol 0, model diffs 0, as_of reads 756, 438s
+day 135: 12980 open, plans 133, viol 0, model diffs 0, as_of reads 1134, 737s
+day 179: 12277 open, plans 177, viol 0, model diffs 0, as_of reads 1470, 1295s
+  FAIL AC-3.16  export at volume with history within 1 s (max of 3) | expected <1000 ms | got [1043, 714, 683] ms, 17817271 bytes
+  FAIL AC-3.16  GET /_test/export: n=3 median 714.0 p95 1042.6 max 1042.6 ms | expected < 1000 ms | got 1042.6
+  FAIL AC-3.16  POST /deployments/{id}/scans: n=6238 median 117.1 p95 409.8 max 1567.6 ms | expected < 1000 ms | got 1567.6
+
+rows {'PASS': 26, 'FAIL': 3, 'NOTE': 0}  slow endpoints ['GET /_test/export', 'POST /deployments/{id}/scans']  total 1324s
+vs3 216.6MiB / 3GiB

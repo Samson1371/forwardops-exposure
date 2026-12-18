@@ -381,9 +381,10 @@ def g_via(c, rec, a):
     v, _ = via_rows(ctx)
     rec.ok("AC-3.3", "scan writes api 1.0.0+build.7 (same version as 1.0.0): its requires apply",
            v.get(("d1", "A-libz")) == ["api", "worker"], ["api", "worker"], v)
+    m(ctx.release(W, "api", "1.0.1", 3), 201, "rel")
     m(ctx.scan("d1", 3, stack(api="1.0.1", worker="1.0.0")), 200, "scan")
     v, _ = via_rows(ctx)
-    rec.ok("AC-3.3", "api at an unreleased version requires nothing: libz via [worker]",
+    rec.ok("AC-3.3", "api at 1.0.1 (released without requires) requires nothing: libz via [worker]",
            v.get(("d1", "A-libz")) == ["worker"], ["worker"], v)
     # requirement that does not hold still gives an edge; requirement on a package not run gives none
     m(ctx.scan("d1", 3, stack(api="2.0.0", worker="1.0.0", libz="1.0.0")), 200, "scan")
@@ -825,7 +826,8 @@ def random_world3(c, rec, seed, steps, start=False):
             if d:
                 fails.append(("AC-3.4" if "via" in d else tag, f"seed {seed} step {step} day {day} ({op})", d[:600]))
                 break
-            for pd in sorted(rnd.sample(range(day + 1), min(2, day + 1))):
+            hd = ctx.m.H   # the highest accepted day (refused requests do not move it)
+            for pd in sorted(rnd.sample(range(hd + 1), min(2, hd + 1))):
                 stats["asof"] += 1
                 d = ctx.diff3(as_of=pd, teams=False, deps=rnd.random() < 0.3)
                 if d:
@@ -1105,6 +1107,7 @@ def g_export3(c, rec, a):
     replays3(ctx, rec, "AC-3.14", keyed, "after stage-3 round trip")
     rec.expect("AC-3.14", "requires kept: api 2.0.0 again -> already_released",
                ctx.release("wren", "api", "2.0.0", ctx.m.H), 409, "already_released")
+    ctx.must(ctx.release("wren", "zz", "1.0.0", ctx.m.H), 201, "rel")
     ctx.must(ctx.scan("d2", ctx.m.H, [E("wren", "api", "2.0.0"), E("wren", "libz", "1.0.0"),
                                       E("wren", "zz", "1.0.0")]), 200, "scan")
     d = ctx.diff3() + ctx.diff3(as_of=ctx.m.H - 1)

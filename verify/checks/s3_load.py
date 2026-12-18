@@ -45,6 +45,7 @@ def main():
     ap.add_argument("--days", type=int, default=180)
     ap.add_argument("--freezes-per-day", type=int, default=4)
     ap.add_argument("--rule4-sample", type=int, default=30)
+    ap.add_argument("--exports", type=int, default=3)
     ap.add_argument("--out")
     ap.add_argument("--fake", action="store_true", help="self-check against s3_fake (not evidence)")
     a = ap.parse_args()
@@ -71,7 +72,13 @@ def main():
     assert all(parse(e, v) is not None for (e, n), vs in vt.items() for v in vs)
     bad = []
 
+    slowlog = []
+
     def chk(rs, want, what):
+        for r in rs:
+            if r.ms >= 1000:
+                slowlog.append((what, r.method, r.path[:60], round(r.ms)))
+                print("  SLOW", what, r.method, r.path[:60], round(r.ms), "ms", flush=True)
         b = [r.short() for r in rs if r.status != want]
         if b:
             bad.append((what, len(b), b[:2]))
@@ -259,6 +266,7 @@ def main():
            f"(75 with 30-package requirement graphs), {a.days} days, {plans} plans, {nyank} yanks, {nfreeze} freezes, "
            f"{asof_reads} as_of reads, {len(ctx.m.exp)} open exposures at the end")
     rec.ok("AC-3.16", "every request at volume answered as expected", not bad, "no unexpected status", bad[:5])
+    rec.ok("AC-3.16", "no request during the quarter took 1 s or more", not slowlog, "none", slowlog[:8])
     rec.ok("AC-3.5", f"{plans} plans at volume: rule 3 incl. requirements (every upgrade)",
            not any(x.startswith("rule 3") for p in plan_viol for x in p[2]), "no violation", plan_viol[:3])
     rec.ok("AC-3.6", f"plans at volume: rule 4 on a sample of {r4checked} exposures ({skipped} searches too large)",
@@ -274,9 +282,9 @@ def main():
            f"{time.time() - t0:.1f}s)", not p and g == want, "equal", p or diff_lists(g, want))
     probe = {d: ctx.read_all(as_of=d, teams=False) for d in (0, 1, 2, a.days // 3, a.days - 2)}
     probe["now"] = ctx.read_all(teams=False)
-    exps = [c.call("GET", "/_test/export", timeout=30) for _ in range(3)]
+    exps = [c.call("GET", "/_test/export", timeout=30) for _ in range(a.exports)]
     r = max(exps, key=lambda x: x.ms)
-    rec.ok("AC-3.16", "export at volume with history within 1 s (max of 3)",
+    rec.ok("AC-3.16", f"export at volume with history within 1 s (max of {a.exports})",
            all(x.status == 200 for x in exps) and r.ms < 1000, "<1000 ms",
            f"{[round(x.ms) for x in exps]} ms, {len(r.text)} bytes")
     other = Ctx3(c)

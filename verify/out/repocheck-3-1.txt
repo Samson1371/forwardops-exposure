@@ -1,0 +1,2 @@
+stage-3/ has no room-3.json; with one room per stage, download each stage's room the same way and save it as room-<stage>.json
+1 problem(s)

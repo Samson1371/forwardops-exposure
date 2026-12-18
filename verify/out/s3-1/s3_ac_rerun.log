@@ -1,0 +1,23 @@
+== via
+   0.3s
+== model
+   16.4s
+== start
+   17.0s
+== export3
+   0.9s
+
+== verdict per AC
+AC-3.3    PASS
+AC-3.4    PASS
+AC-3.5    PASS
+AC-3.6    PASS
+AC-3.7    PASS
+AC-3.9    PASS
+AC-3.10   PASS
+AC-3.11   PASS
+AC-3.12   PASS
+AC-3.14   PASS
+AC-3.15   PASS
+
+rows: {'PASS': 168, 'FAIL': 0, 'NOTE': 0}  time 35s  transport errors: 0

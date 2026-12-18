@@ -1,0 +1,47 @@
+== req
+   0.7s
+== via
+  FAIL SETUP    group via aborted | expected group runs to the end | got SetupError: scan: expected 200, got 409 {"error":{"code":"unknown_release","message":"wren api 1.0.1 has not been released"}} @ 162
+   0.2s
+== rules
+   2.9s
+== asof
+   3.5s
+== model
+  FAIL AC-3.9   seed 3 step 10: as_of 10 (H 10) | expected legal, full, == model | got ops listing: page after=None: 422 {"error":{"code":"validation_failed","message":"as_of must be a day from 0 to 6"}} | summary?as_of=10 got 422 {"error":{"code":"validation_failed","message":"as_of must be a day from 0 to 6"}} expected {'day': 10, 'open_exposures': 0, 'overdue': 0, 'exploited_open': 0, 'risk': 0}
+   21.7s
+== start
+   21.6s
+== import2
+   0.9s
+== import1
+   0.3s
+== export3
+  FAIL SETUP    group export3 aborted | expected group runs to the end | got SetupError: scan: expected 200, got 409 {"error":{"code":"unknown_release","message":"wren zz 1.0.0 has not been released"}} @ 162
+   0.9s
+== restart
+   4.5s
+== conc
+   3.4s
+
+== verdict per AC
+AC-3.1    PASS
+AC-3.2    PASS
+AC-3.3    PASS
+AC-3.4    PASS
+AC-3.5    PASS
+AC-3.6    PASS
+AC-3.7    PASS
+AC-3.8    PASS
+AC-3.9    FAIL
+AC-3.10   PASS
+AC-3.11   PASS
+AC-3.12   PASS
+AC-3.13   PASS
+AC-3.14   PASS
+AC-3.15   PASS
+AC-3.17   PASS
+AC-3.18   PASS
+SETUP     FAIL
+
+rows: {'PASS': 481, 'FAIL': 3, 'NOTE': 0}  time 61s  transport errors: 3
