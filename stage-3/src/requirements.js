@@ -166,6 +166,7 @@ const VISIT_LIMITED = 8;
  * @param options.cost (key, release) -> slots the upgrade adds (>= 0); default 1
  * @param options.leastCost (key, allows) -> no more than the slots any upgrade of `key` to a
  *   release that `allows(release)` accepts would add (default: 0, or 1 with the default cost)
+ * @param options.mostCost no less than the slots any one upgrade adds (default: unlimited)
  * @param options.budget slots the set may take in all (default: unlimited)
  * @param options.rank (key, release) -> number; lower is tried first (optional)
  * @param options.maxSize largest set to consider (default: unlimited)
@@ -191,7 +192,7 @@ const VISIT_LIMITED = 8;
 function searchUpgradeSet(options) {
   const {
     dep, planned, key, targets, newer, rank,
-    cost = () => 1, leastCost = options.cost ? () => 0 : () => 1,
+    cost = () => 1, leastCost = options.cost ? () => 0 : () => 1, mostCost = Infinity,
     budget = Infinity, maxSize = Infinity, maxVisits = Infinity, maxNarrowings = Infinity,
     graphs = new Map(), catalogue = null, context = {}, narrowEach = true, narrowNear = false,
     nearFirst = false,
@@ -288,9 +289,11 @@ function searchUpgradeSet(options) {
     }
     if (!narrowEach) return mendAll(base, broken);
     const room = { size: maxSize - chosen.size, slots: budget - spent };
+    // Room for every package to move leaves nothing for the bounds below to cut.
+    const roomForAll = room.size >= graph.names.length && room.slots >= graph.names.length * mostCost;
     // What the upgrade rules out at once already bounds the set, before any narrowing.
-    const least = graph.movesForcedBy(parent, name, release, fixed, leastCost, room.slots);
-    const tooFew = (least.moves > room.size ? SIZE_LIMITED : 0) | (least.slots > room.slots ? COST_LIMITED : 0);
+    const least = roomForAll ? null : graph.movesForcedBy(parent, name, release, fixed, leastCost, room.slots);
+    const tooFew = least && ((least.moves > room.size ? SIZE_LIMITED : 0) | (least.slots > room.slots ? COST_LIMITED : 0));
     if (tooFew) return limited(tooFew);
     if (outcome.narrowings >= maxNarrowings) {
       outcome.visitLimited = true;
@@ -313,8 +316,8 @@ function searchUpgradeSet(options) {
     if (room.size <= 0) return limited(SIZE_LIMITED);
     // Every unmoved package whose running release no longer fits must move in any set that
     // completes this branch, so the set needs at least that many more upgrades and slots.
-    const forced = graph.forcedMoves(values, fixed, leastCost);
-    const short = (forced.moves > room.size ? SIZE_LIMITED : 0) | (forced.slots > room.slots ? COST_LIMITED : 0);
+    const forced = roomForAll ? null : graph.forcedMoves(values, fixed, leastCost);
+    const short = forced && ((forced.moves > room.size ? SIZE_LIMITED : 0) | (forced.slots > room.slots ? COST_LIMITED : 0));
     if (short) {
       remember(failures, idOf(), {
         size: short & SIZE_LIMITED ? room.size : Infinity,
@@ -477,9 +480,18 @@ function sharedGraph(graphs, dep, newer, catalogue) {
   return graph;
 }
 
+// A scan gives a deployment a new map of what it runs, never changing the old one, so the
+// id of a map stays the same.
+const graphIds = new WeakMap();
+
 /** What deployments sharing one requirement graph have the same of: the releases they run. */
 function graphId(dep) {
-  return [...dep.packages].map(([name, { release }]) => `${name}@${release.text}`).sort().join('\n');
+  let id = graphIds.get(dep.packages);
+  if (id === undefined) {
+    id = [...dep.packages].map(([name, { release }]) => `${name}@${release.text}`).sort().join('\n');
+    graphIds.set(dep.packages, id);
+  }
+  return id;
 }
 
 /**

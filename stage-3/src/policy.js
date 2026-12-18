@@ -604,6 +604,7 @@ function baselinePlan(state, day, slots, cache) {
         catalogue: planning.catalogue,
         cost: (key, release) => plan.itemCost(dep.packages.get(key).ecosystem, key, release),
         leastCost: (key, allows) => plan.leastCost(dep.packages.get(key).ecosystem, key, allows),
+        mostCost: 1,
         budget: plan.slots - plan.used,
       });
       if (!probed.has(id)) {
@@ -1049,6 +1050,7 @@ function fillRuleFour(planning, plan) {
         catalogue: planning.catalogue,
         cost: (key, release) => plan.itemCost(dep.packages.get(key).ecosystem, key, release),
         leastCost: (key, allows) => plan.leastCost(dep.packages.get(key).ecosystem, key, allows),
+        mostCost: 1,
         budget: plan.slots - plan.used,
         rank: rankFor(planning, plan, dep),
       }, guess);
