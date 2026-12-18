@@ -1,7 +1,7 @@
 # STATUS.md
 Owner: Lead. Updated after every report.
 Started: 2026-12-16 22:38 UTC (stage 1 job); stage 2 job 2026-12-17 04:32 UTC; stage 3 job 2026-12-18 04:17 UTC   Deadline: none given
-Now: stage 3 attempt 3: Reviewer CHANGES (R3); Verifier interim FAIL (closing-chain fleet, slots 5: 38 s); Verifier finishing a shortened round; Developer working R3 + closing fleet in-process; fresh BUILD after Verifier verdict.
+Now: stage 3 attempt 3 failed (R3 + closing chain fleets); fresh BUILD (re-planned AC-3.16a/b/c) sent 13:12; waiting on Developer. Round 4 next; round 5 would decide under the round limit.
 
 ## Stages
 | Stage | State | Opened (UTC) | Passed (UTC) | Pass commit | Tag |
@@ -29,15 +29,14 @@ Now: stage 3 attempt 3: Reviewer CHANGES (R3); Verifier interim FAIL (closing-ch
 | 2 | 2 | aee8174 | PASS (8/8+12/12 isolated; AC-2.29 fixed; verify/VERIFY-2-2.md @ 898a6b7) | OK (R1 fixed; review/REVIEW-2-2.md @ 394bb9e) |
 | 3 | 1 | 3d91c03 (d945085 + test only) | FAIL (AC-3.16: 1 of 3 full-volume runs, scan 1,568 ms, export 1,043 ms; all else PASS: isolated 8/8, 12/12, 6/6 claimed 3; OBJ mean 65.9 min 50.0; verify/VERIFY-3-1.md @ 2e22007) | CHANGES (R1 rule-4 search exponential on a 30-package requirement chain: N=18 5.2 s weighted, 26.5 s baseline; AC-3.16, AC-3.18; review/REVIEW-3-1.md @ 80cb850) |
 | 3 | 2 | fce812f | FAIL (AC-3.16 chain with V newer versions: 1 dep V=99 2.7-3.3 s, 300 deps V=10 22-23 s; 1 full-volume plan 1,147 ms; AC-3.18 49-50/50 reads >1 s behind a chain plan; all else PASS, isolated 8/12/6 claimed 3, OBJ mean 65.9; verify/VERIFY-3-2.md @ b099da2) | CHANGES (R1 fixed; R2 narrowing starts at level 3, chain with V newer versions ~V^3 branches: 1 dep V=99 3.6-4.6 s, 300 deps V=10 ~22 s; AC-3.16, AC-3.18; review/REVIEW-3-2.md @ 092fc52) |
-| 3 | 3 | 1bea43c | pending | CHANGES (R2 fixed; R3 dense random graphs 300 deps x 30 pkgs x 100 versions, 10 reqs: W=5 6 s, W=20 41-48 s, linear in deployments; AC-3.16; review/REVIEW-3-3.md @ de2f732) |
+| 3 | 3 | 1bea43c | FAIL (AC-3.16b family 2 closing chain fleets 300x99 slots 5: 38-45 s; AC-3.18 50/50 >1 s behind it; 1 full-volume plan 1,002 ms; all else PASS, isolated 8/12/6 claimed 3, OBJ mean 65.9; verify/VERIFY-3-3.md @ 78e14ff) | CHANGES (R2 fixed; R3 dense random graphs 300 deps x 30 pkgs x 100 versions, 10 reqs: W=5 6 s, W=20 41-48 s, linear in deployments; AC-3.16; review/REVIEW-3-3.md @ de2f732) |
 
 ## Open orders
 | To | What | Commit | Sent (UTC) | Chased |
 |---|---|---|---|---|
-| Reviewer, Verifier | CHECK stage 3 attempt 3 | 1bea43c | 2026-12-18 11:06 | |
-| Developer | R3 advance notice in RULING (fresh BUILD after Verifier verdict) | 1bea43c | 2026-12-18 11:25 | |
+| Developer | BUILD stage 3 fresh (AC-3.16a/b/c; R3, closing fleets, plan headroom) | 1bea43c | 2026-12-18 13:12 | |
 
-Closed stage 3 orders: FIX 2 (sent 09:28, READY 11:05 at 1bea43c: npm test 89/89, fast check claimed stage 3, chain fleets ≤ 250 ms, full-volume plans max 684 ms). CHECK 2 (sent 07:31; REVIEW CHANGES 07:46, VERIFY FAIL 09:27). FIX 1 (sent 07:03, READY 07:30 at fce812f: npm test 78/78, fast check claimed stage 3, full-volume load 30/30 max scan 646 ms, export 163 ms). CHECK 1 (sent 05:30, amended 05:31 to 3d91c03; REVIEW CHANGES 05:34, VERIFY FAIL 07:02). BUILD (sent 04:22, READY 05:29 at d945085: fast check 8/8, 12/12, 6/6, claimed stage 3; npm test 69/69). PREP Reviewer (sent 04:22, DONE 04:26 at ecd8f35 review/CHECKLIST-3.md; no AC objections; risk points forwarded to Developer as BUILD addendum). PREP Verifier (sent 04:22, DONE 05:17 at d5dbe4e; question on A24 answered by RULING 05:18, PLAN.md 0c82279).
+Closed stage 3 orders: CHECK 3 (sent 11:06; REVIEW CHANGES 11:22, RULING re-plan 11:25, VERIFY FAIL 13:11). FIX 2 (sent 09:28, READY 11:05 at 1bea43c: npm test 89/89, fast check claimed stage 3, chain fleets ≤ 250 ms, full-volume plans max 684 ms). CHECK 2 (sent 07:31; REVIEW CHANGES 07:46, VERIFY FAIL 09:27). FIX 1 (sent 07:03, READY 07:30 at fce812f: npm test 78/78, fast check claimed stage 3, full-volume load 30/30 max scan 646 ms, export 163 ms). CHECK 1 (sent 05:30, amended 05:31 to 3d91c03; REVIEW CHANGES 05:34, VERIFY FAIL 07:02). BUILD (sent 04:22, READY 05:29 at d945085: fast check 8/8, 12/12, 6/6, claimed stage 3; npm test 69/69). PREP Reviewer (sent 04:22, DONE 04:26 at ecd8f35 review/CHECKLIST-3.md; no AC objections; risk points forwarded to Developer as BUILD addendum). PREP Verifier (sent 04:22, DONE 05:17 at d5dbe4e; question on A24 answered by RULING 05:18, PLAN.md 0c82279).
 Closed earlier orders: stages 1 and 2, all answered within 20 min.
 
 ## Non-blocking review notes
