@@ -293,6 +293,7 @@ class Planning {
     this.startCache = new Map();
     this.valueCache = new Map();
     this.exposureGroups = new Map();
+    this.allCloserCache = new Map();
     this.sharedValues = new Map();
     this.horizons = new Map();
     // The kept catalogue and graphs (see keptRequirements), the graphs only of releases some
@@ -734,6 +735,15 @@ function exposuresByPackage(dep) {
 
 /** Releases that close at least one of `exposures` (all of one package), oldest first. */
 function closersOfAny(planning, dep, exposures) {
+  // All of the package's exposures, as most lists are, are kept by deployment and package.
+  const { key } = exposures[0];
+  if (exposures.length === planning.exposuresOf(dep, key).length) {
+    return Planning.remembered(planning.allCloserCache, dep, key, () => closersOfListed(planning, dep, exposures));
+  }
+  return closersOfListed(planning, dep, exposures);
+}
+
+function closersOfListed(planning, dep, exposures) {
   const ids = exposures.map((exposure) => exposure.advisory_id).sort().join(' ');
   const id = `any\n${exposures[0].key}\n${planning.start(dep, exposures[0].key)}\n${ids}`;
   if (!planning.closerCache.has(id)) planning.closerCache.set(id, unionOfClosers(planning, dep, exposures));
@@ -1078,6 +1088,11 @@ function exactSet(options, guess = { found: false }) {
     });
     guess.found = first.set !== null;
     if (!first.visitLimited) return first;
+    // A search that ran out of branches narrowing near the key's branches nearly always
+    // runs out again narrowing near from the key on, so it narrows all the way instead.
+    const found = setAllTheWay(options);
+    guess.found = found.set !== null;
+    return found;
   }
   const found = setFromScratch(options);
   guess.found = found.set !== null;
@@ -1087,6 +1102,11 @@ function exactSet(options, guess = { found: false }) {
 function setFromScratch(options) {
   const near = searchUpgradeSet({ ...options, narrowNear: true, maxNarrowings: QUICK_NARROWINGS });
   if (!near.visitLimited) return near;
+  return setAllTheWay(options);
+}
+
+/** A set as searchUpgradeSet finds one narrowing all the way: briefly, then by findUpgradeSet. */
+function setAllTheWay(options) {
   const quick = searchUpgradeSet({ ...options, maxNarrowings: QUICK_NARROWINGS });
   return quick.visitLimited ? findUpgradeSet(options) : quick;
 }

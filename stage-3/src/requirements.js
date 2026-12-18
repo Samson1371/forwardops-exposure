@@ -1077,7 +1077,7 @@ class RequirementGraph {
       if (domain === this.initial[q] && this.initialStart[q] >= 0) {
         kept = this.reviseFrom(current, p, q, domain, this.initialStart[q]);
       } else if (single(domain)) {
-        kept = this.reviseByUnion(current, p, q, domain);
+        kept = this.reviseBySingle(current, p, q, onlyPosition(domain));
       } else {
         kept = this.reviseByValue(current, p, q, domain);
       }
@@ -1132,23 +1132,26 @@ class RequirementGraph {
     return keepSupported(current, supported);
   }
 
-  /** reviseByValue, worked out from the rows of `domain`'s values instead. */
-  reviseByUnion(current, p, q, domain) {
+  /**
+   * reviseByValue when `q` has only release `b` left: `current` kept to `b`'s row, and its
+   * running release when `b` is `q`'s running one. Nothing is made unless something goes.
+   */
+  reviseBySingle(current, p, q, b) {
     const { data, stride } = this.table(q, p);
-    const supported = new Int32Array(current.length);
-    for (let w = 0; w < domain.length; w += 1) {
-      let word = domain[w];
-      while (word !== 0) {
-        const bit = word & -word;
-        word ^= bit;
-        const base = ((w << 5) | (31 - Math.clz32(bit))) * stride;
-        const end = data[base + 1];
-        for (let x = data[base], k = base + 2; x < end; x += 1, k += 1) supported[x] |= data[k];
-      }
+    const base = b * stride;
+    const from = data[base];
+    const to = data[base + 1];
+    const runningP = b === this.running[q] ? this.running[p] : -1;
+    let kept = current;
+    for (let w = 0; w < current.length; w += 1) {
+      let allowed = w >= from && w < to ? data[base + 2 + w - from] : 0;
+      if (runningP >= 0 && w === runningP >>> 5) allowed |= 1 << (runningP & 31);
+      const word = current[w] & allowed;
+      if (word === current[w]) continue;
+      if (kept === current) kept = current.slice();
+      kept[w] = word;
     }
-    const runningP = this.running[p];
-    if (has(domain, this.running[q])) supported[runningP >>> 5] |= 1 << (runningP & 31);
-    return keepSupported(current, supported);
+    return kept === current || !empty(kept) ? kept : null;
   }
 
   /** The compatibility table of package `p` towards package `q` (places here), kept. */
@@ -1455,6 +1458,12 @@ function single(bits) {
     seen = true;
   }
   return seen;
+}
+
+/** The one position in `bits`, which hold exactly one. */
+function onlyPosition(bits) {
+  for (let w = 0; w < bits.length; w += 1) if (bits[w] !== 0) return (w << 5) | (31 - Math.clz32(bits[w]));
+  return -1;
 }
 
 function empty(bits) {
