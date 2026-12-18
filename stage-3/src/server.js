@@ -4,6 +4,7 @@ const http = require('http');
 const { App } = require('./app');
 const { Journal } = require('./journal');
 const { makePlanner } = require('./policy');
+const { warmUp } = require('./warmup');
 
 const MAX_BODY_BYTES = 64 * 1024 * 1024;
 
@@ -114,6 +115,7 @@ function main() {
   const port = Number(process.env.PORT || 8080);
   const dataDir = process.env.DATA_DIR || '/data';
   const policy = process.env.EXPOSURE_POLICY || 'weighted';
+  warmUp(policy);
   const { server, journal } = createService({ dataDir, policy });
   server.listen(port, '0.0.0.0', () => {
     process.stdout.write(`exposure listening on ${port} (policy ${policy})\n`);
