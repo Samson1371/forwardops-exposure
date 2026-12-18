@@ -151,3 +151,74 @@ test('the service readies plan work while it waits for requests, and its plans a
     assert.deepEqual(res.body.plan.upgrades, JSON.parse(JSON.stringify(fresh)));
   } finally { await svc.stop(); }
 });
+
+/** Loads a small world over HTTP: releases with requirements, scans and advisories. */
+async function loadWorld(svc, seed) {
+  assert.equal((await svc.request('POST', '/_test/reset', { body: resetBody() })).status, 204);
+  const random = rng(seed);
+  for (const name of PACKAGES) {
+    for (let n = 1; n <= 6; n += 1) {
+      const requires = n === 1 ? [] : PACKAGES.filter((other) => other !== name && random() < 0.4).map((other) => ({
+        package: other, range: { introduced: `${1 + Math.floor(random() * 3)}.0.0`, fixed: null },
+      }));
+      assert.equal((await svc.post('/releases', T.feed, {
+        ecosystem: 'wren', package: name, version: `${n}.0.0`, day: 0, requires,
+      })).status, 201);
+    }
+  }
+  for (const id of ['d1', 'd2', 'd3']) {
+    await svc.post(`/deployments/${id}/scans`, T.scanner, {
+      day: 0, packages: PACKAGES.map((name) => ({ ecosystem: 'wren', package: name, version: `${1 + Math.floor(random() * 2)}.0.0` })),
+    });
+  }
+  for (const [i, name] of PACKAGES.entries()) {
+    await svc.post('/advisories', T.feed, {
+      advisory_id: `A${i}`, ecosystem: 'wren', package: name, ranges: [{ introduced: null, fixed: `${3 + Math.floor(random() * 3)}.0.0` }],
+      severity: 50 + i, likelihood: 500, day: 0,
+    });
+  }
+}
+
+/** Plans `day` on the service and checks it is the plan a planner with nothing kept makes. */
+async function assertPlansAfresh(svc, policy, day, slots, context) {
+  await new Promise((resolve) => { setTimeout(resolve, 400); });
+  const fresh = makePlanner(policy).plan(svc.app.state, day, slots);
+  const res = await svc.post('/plans', T.ops, { day, slots });
+  assert.equal(res.status, 201, context);
+  assert.deepEqual(res.body.plan.upgrades, JSON.parse(JSON.stringify(fresh)), context);
+  return res.body.plan.upgrades;
+}
+
+for (const policy of ['weighted', 'baseline']) {
+  test(`${policy}: after a restart, an import or a reset, plans are the plans made afresh`, async () => {
+    const first = await startService({ policy });
+    let restarted = null;
+    let importing = null;
+    try {
+      await loadWorld(first, 21);
+      await assertPlansAfresh(first, policy, 0, 4, 'before any restart');
+      const exported = (await first.get('/_test/export')).body;
+      await first.stop();
+
+      restarted = await startService({ dir: first.dir, policy });
+      const afterRestart = await assertPlansAfresh(restarted, policy, 1, 3, 'after a restart');
+      assert.ok(afterRestart.length > 0, 'the plan after a restart moves something');
+
+      // A service that has planned on other data keeps nothing of it once it imports.
+      importing = await startService({ policy });
+      await loadWorld(importing, 22);
+      await assertPlansAfresh(importing, policy, 0, 1000, 'other data');
+      assert.equal((await importing.request('POST', '/_test/import', { body: exported })).status, 204);
+      const afterImport = await assertPlansAfresh(importing, policy, 1, 3, 'after an import');
+      assert.deepEqual(afterImport, afterRestart, 'the same state plans the same after a restart or an import');
+
+      // Reset and the same data loaded again: the same plans as the first time.
+      await loadWorld(restarted, 21);
+      await assertPlansAfresh(restarted, policy, 0, 4, 'after a reset');
+      await assertPlansAfresh(restarted, policy, 1, 1000, 'after a reset, more slots');
+    } finally {
+      if (restarted) await restarted.stop();
+      if (importing) await importing.stop();
+    }
+  });
+}
