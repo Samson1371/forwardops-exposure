@@ -1,7 +1,7 @@
 # STATUS.md
 Owner: Lead. Updated after every report.
 Started: 2026-12-16 22:38 UTC (stage 1 job); stage 2 job 2026-12-17 04:32 UTC; stage 3 job 2026-12-18 04:17 UTC   Deadline: none given
-Now: stage 3 attempt 2: waiting on Verifier and Reviewer at fce812f.
+Now: stage 3 attempt 2: Reviewer CHANGES (R2) at fce812f; waiting on Verifier; advance FIX notice sent 07:47.
 
 ## Stages
 | Stage | State | Opened (UTC) | Passed (UTC) | Pass commit | Tag |
@@ -28,12 +28,13 @@ Now: stage 3 attempt 2: waiting on Verifier and Reviewer at fce812f.
 | 2 | 1 | b4916ba | FAIL (AC-2.29 empty token shows no error; all else PASS; verify/VERIFY-2-1.md @ 881cac0) | CHANGES (R1 empty token; AC-2.29; review/REVIEW-2-1.md @ ded92e0) |
 | 2 | 2 | aee8174 | PASS (8/8+12/12 isolated; AC-2.29 fixed; verify/VERIFY-2-2.md @ 898a6b7) | OK (R1 fixed; review/REVIEW-2-2.md @ 394bb9e) |
 | 3 | 1 | 3d91c03 (d945085 + test only) | FAIL (AC-3.16: 1 of 3 full-volume runs, scan 1,568 ms, export 1,043 ms; all else PASS: isolated 8/8, 12/12, 6/6 claimed 3; OBJ mean 65.9 min 50.0; verify/VERIFY-3-1.md @ 2e22007) | CHANGES (R1 rule-4 search exponential on a 30-package requirement chain: N=18 5.2 s weighted, 26.5 s baseline; AC-3.16, AC-3.18; review/REVIEW-3-1.md @ 80cb850) |
-| 3 | 2 | fce812f | pending | pending |
+| 3 | 2 | fce812f | pending | CHANGES (R1 fixed; R2 narrowing starts at level 3, chain with V newer versions ~V^3 branches: 1 dep V=99 3.6-4.6 s, 300 deps V=10 ~22 s; AC-3.16, AC-3.18; review/REVIEW-3-2.md @ 092fc52) |
 
 ## Open orders
 | To | What | Commit | Sent (UTC) | Chased |
 |---|---|---|---|---|
 | Reviewer, Verifier | CHECK stage 3 attempt 2 | fce812f | 2026-12-18 07:31 | |
+| Developer | FIX stage 3 attempt 2 advance notice (R2); formal FIX after Verifier verdict | fce812f | 2026-12-18 07:47 | |
 
 Closed stage 3 orders: FIX 1 (sent 07:03, READY 07:30 at fce812f: npm test 78/78, fast check claimed stage 3, full-volume load 30/30 max scan 646 ms, export 163 ms). CHECK 1 (sent 05:30, amended 05:31 to 3d91c03; REVIEW CHANGES 05:34, VERIFY FAIL 07:02). BUILD (sent 04:22, READY 05:29 at d945085: fast check 8/8, 12/12, 6/6, claimed stage 3; npm test 69/69). PREP Reviewer (sent 04:22, DONE 04:26 at ecd8f35 review/CHECKLIST-3.md; no AC objections; risk points forwarded to Developer as BUILD addendum). PREP Verifier (sent 04:22, DONE 05:17 at d5dbe4e; question on A24 answered by RULING 05:18, PLAN.md 0c82279).
 Closed earlier orders: stages 1 and 2, all answered within 20 min.
@@ -49,4 +50,4 @@ Stage 2 (stage-2/ frozen):
 - V-2-1/2-2: repository check reports "stage-2/ has no room-2.json" (the human adds it after the run).
 - Environment: isolated builds in WSL failed with "error getting credentials" for node:22-alpine until the image was pulled locally (Docker credsStore desktop.exe).
 
-Stage 3: R-3-1 N1 no as_of test of via after a later graph-changing scan; N2 state.js:207 shared exposure object needs a comment; N3 baseline plans up to 1.2 s on dense graphs (comparator, no stated limit); N4 as_of accepts leading zeros and up to 15 digits (consistent with A19). Stage-2 N2 fixed in stage 3 (dashboard cards at 390 px).
+Stage 3: R-3-2 N2 search memo lives one search/plan (add comment); N3 export ledger keeps a second ~18 MB text copy (add comment). R-3-1 (closed in fce812f): N1 no as_of test of via after a later graph-changing scan; N2 state.js:207 shared exposure object needs a comment; N3 baseline plans up to 1.2 s on dense graphs (comparator, no stated limit); N4 as_of accepts leading zeros and up to 15 digits (consistent with A19). Stage-2 N2 fixed in stage 3 (dashboard cards at 390 px).
