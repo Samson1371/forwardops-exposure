@@ -124,6 +124,15 @@ Core risk of the stage. Read `policy.js` (both planners) and any shared "legal" 
       deployment and an early exit once the plan is full. If the search is exponential in a
       within-limits shape (30 packages per deployment, requirement chain, many versions per
       package), hand the Verifier the concrete shape to time.
+- [ ] Ruling 2026-12-18 (PLAN.md at 4549611): AC-3.16 replaced by AC-3.16a (every request but
+      plans), AC-3.16b (plans and requests behind them within 1 s on named families: (1)
+      full-volume quarters, (2) R1/R2 chains up to 300 deployments x 99 versions, (3) R3 dense
+      random graphs: `review/REVIEW-3-2-shapes.js` random with DEPS=300 VERSIONS=100 REQS=10
+      WIDTH=5|20|50 RANDRUN=1 ADVS=600, (4) other random within-limit worlds) and AC-3.16c
+      (rule 4 stays exact; a timing finding on a hand-built NP-hard encoding is non-blocking
+      unless it is in a 3.16b family or not forced by the combinatorics, e.g. linear in
+      deployments). At each re-review: rerun families (2) and (3), both policies, slots
+      1,000/30/5, plus a few random seeds; check no cap answers "no set" when one exists.
 
 ## D. Starting policy (AC-3.15; A24)
 - [ ] Env var selects baseline vs improved; default improved; documented in RUN.md.
