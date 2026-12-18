@@ -131,9 +131,15 @@ Core risk of the stage. Read `policy.js` (both planners) and any shared "legal" 
       allows adding it to the current plan; version = oldest closing version that rule 3
       allows; exposure with none passed over; after a walk that added something, walk again;
       after a walk that added nothing, first listed exposure that some rule-3 set closes ->
-      add a set with the fewest upgrades, walk again; stop when none (or slots used up).
+      add a set with the fewest upgrades, walk again; stop only when a walk adds nothing and
+      no listed exposure has a closing set (A24 as ruled at 0c82279).
+- [ ] Slots never stop the policy by themselves: an upgrade or set is added whenever the plan
+      stays within `slots` slots; an upgrade sharing an existing wren/heron/crane slot costs 0
+      and is still added to a full plan. A `plan.length >= slots` / "slots used" early exit is
+      a blocking finding (AC-3.15, A24).
 - [ ] Exposures whose (deployment, package) already have an upgrade skipped on a walk (A24).
-- [ ] Terminates: each repeat walk adds >= 1 upgrade, bounded by (deployment, package) pairs.
+- [ ] Terminates: each repeat walk adds >= 1 upgrade, bounded by (deployment, package) pairs
+      (holds without a slot-count stop, since each pair is upgraded at most once).
 
 ## E. Reading the past (AC-3.8..AC-3.12; A19..A21)
 - [ ] `as_of` parse shared by `GET /exposures`, `GET /summary`, `GET /deployments/{id}`; same
