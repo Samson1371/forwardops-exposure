@@ -30,10 +30,10 @@ Now: stage 3 attempt 0: BUILD sent to Developer; PREP sent to Reviewer and Verif
 ## Open orders
 | To | What | Commit | Sent (UTC) | Chased |
 |---|---|---|---|---|
-| Developer | BUILD stage 3 | base e588c4f | 2026-12-18 04:31 | |
-| Reviewer | PREP stage 3 (checklist from PLAN.md stage 3) | base e588c4f | 2026-12-18 04:31 | |
-| Verifier | PREP stage 3 (own checks, stage-3 baseline plan for OBJ-3.1) | base e588c4f | 2026-12-18 04:31 | |
+| Developer | BUILD stage 3 | base e588c4f | 2026-12-18 04:22 | |
+| Verifier | PREP stage 3 (own checks, stage-3 baseline plan for OBJ-3.1) | base e588c4f | 2026-12-18 04:22 | |
 
+Closed stage 3 orders: PREP Reviewer (sent 04:22, DONE 04:26 at ecd8f35 review/CHECKLIST-3.md; no AC objections; risk points forwarded to Developer as BUILD addendum).
 Closed earlier orders: stages 1 and 2, all answered within 20 min.
 
 ## Non-blocking review notes
