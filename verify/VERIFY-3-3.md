@@ -229,3 +229,18 @@ states it, run over HTTP against `df-verify-stage-3:1bea43c` (2 CPU / 3 GiB):
 | AC-3.18 | **FAIL** | Requests in flight behind a family (2) or (3) plan wait 42 to 44.5 s. |
 
 Verdict under the RULING: **VERIFY FAIL** on AC-3.16b and AC-3.18. AC-3.16a passes.
+
+### Second RULING (PLAN.md 6d1d531): AC-3.16b holds the starting policy to family (1) only
+
+Under the new text, the baseline timings on families (2) and (3) above are non-blocking notes:
+- closing fleets: 1.1 to 4.4 s;
+- dense W=5 / 20: 7.4 to 50 s;
+- dense W=50: no answer within 600 s.
+
+The baseline policy was not timed per plan on family (1) this round. s3_load uses the default policy; OBJ-3.1 played
+9 world_3 quarters on the baseline instance without a WorldError.
+
+The verdict is unchanged: **VERIFY FAIL** on AC-3.16b and AC-3.18. The default policy fails on:
+- family (2): 7.1 to 44.8 s;
+- family (3): 3.1 to 41.1 s;
+- requests in flight behind those plans: 42 to 44.5 s.
