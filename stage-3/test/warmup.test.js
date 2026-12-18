@@ -16,7 +16,9 @@ for (const policy of ['weighted', 'baseline']) {
     const started = Date.now();
     const plans = warmUp(policy);
     const elapsed = Date.now() - started;
-    assert.deepEqual(plans.map((p) => p.status), [201, 201, 201]);
+    // A round of plans at each slot size the job uses, repeated so the planner compiles fully.
+    assert.ok(plans.length >= 3 && plans.length % 3 === 0, `${plans.length} practice plans`);
+    assert.ok(plans.every((p) => p.status === 201));
     for (const plan of plans) assert.ok(plan.body.plan.upgrades.length > 0, 'the practice plans have upgrades to choose from');
     assert.ok(elapsed < 2000, `warm-up took ${elapsed} ms`);
   });

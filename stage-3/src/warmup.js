@@ -13,6 +13,10 @@ const REQUIREMENTS = 4;
 const RUNNING = 20;
 const ADVISORIES = 80;
 const ECOSYSTEMS = ['wren', 'heron', 'crane', 'plain'];
+// The engine compiles a function fully only once it has run it many times: one round of
+// plans leaves much of the planner half compiled, and a full-volume first plan then pays
+// for the rest. Six rounds take a few hundred milliseconds more at startup.
+const PRACTICE_ROUNDS = 6;
 
 function versionText(ecosystem, i) {
   const major = 1 + Math.floor(i / 10);
@@ -102,7 +106,11 @@ function warmUp(policy) {
   }
 
   // One plan per slot size the job uses, so both the roomy and the tight paths compile.
-  return [1000, 30, 5].map((slots, day) => post('/plans', 'ops', { day, slots }));
+  const plans = [];
+  for (let round = 0; round < PRACTICE_ROUNDS; round += 1) {
+    [1000, 30, 5].forEach((slots, i) => plans.push(post('/plans', 'ops', { day: 3 * round + i, slots })));
+  }
+  return plans;
 }
 
 module.exports = { warmUp };
