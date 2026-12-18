@@ -204,6 +204,8 @@ class State {
         if (!insideAnyRange(running.parsed, advisory.parsedRanges)) continue;
         const continuing = dep.exposures.get(advisory.advisory_id);
         if (continuing) {
+          // The same object stays in dep.history, so its version is only the current one;
+          // reads of a past day take the version from that day's scan record instead.
           continuing.version = running.text;
           exposures.set(advisory.advisory_id, continuing);
         } else {

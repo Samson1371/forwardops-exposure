@@ -63,6 +63,29 @@ test('exposures as of a day are those open at its end, with that day\'s version 
   } finally { await svc.stop(); }
 });
 
+test('exposures as of a day keep the via they had then, after a later scan changed the graph', async () => {
+  const svc = await startReset();
+  try {
+    const release = (pkg, version, requires = []) => svc.post('/releases', T.feed, { package: pkg, version, day: 0, requires });
+    const onLibz = [{ package: 'libz', range: { introduced: '1.0.0', fixed: null } }];
+    await release('libz', '1.0.0');
+    await release('app', '1.0.0', onLibz);
+    await release('app', '2.0.0');
+    await release('svc', '1.0.0', onLibz);
+    await svc.post('/deployments/d1/scans', T.scanner, { day: 1, packages: plain({ libz: '1.0.0', app: '1.0.0' }) });
+    await svc.post('/advisories', T.feed, {
+      advisory_id: 'A1', package: 'libz', ranges: [{ introduced: null, fixed: null }], severity: 60, likelihood: 100, day: 2,
+    });
+    // Day 3: app no longer requires libz, and svc now does.
+    await svc.post('/deployments/d1/scans', T.scanner, { day: 3, packages: plain({ libz: '1.0.0', app: '2.0.0', svc: '1.0.0' }) });
+    const via = async (day) => (await at(svc, '/exposures', day)).body.exposures.map((e) => [e.advisory_id, e.via]);
+    assert.deepEqual(await via(2), [['A1', ['app']]]);
+    assert.deepEqual(await via(3), [['A1', ['svc']]]);
+    const now = await svc.get('/exposures', T.ops);
+    assert.deepEqual(now.body.exposures.map((e) => e.via), [['svc']]);
+  } finally { await svc.stop(); }
+});
+
 test('the summary as of a day uses that day\'s weights and criticality', async () => {
   const svc = await startReset();
   try {
