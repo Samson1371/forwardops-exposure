@@ -2,7 +2,9 @@
 
 const { compareStrings, firstIndexNewerThan, fixByOffset } = require('./state');
 const { compareVersions } = require('./versions');
-const { brokenRequirement, searchUpgradeSet, smallestUpgradeSet } = require('./requirements');
+const {
+  brokenRequirement, holdsAdding, searchUpgradeSet, smallestUpgradeSet,
+} = require('./requirements');
 
 const POLICIES = ['weighted', 'baseline'];
 
@@ -171,6 +173,10 @@ class PlanBuilder {
   allows(dep, set) {
     const planned = this.plannedFor(dep.deployment_id);
     for (const key of set.keys()) if (planned.has(key)) return false;
+    if (set.size === 1) {
+      const [[key, release]] = set;
+      return holdsAdding(dep, planned, key, release);
+    }
     const moved = new Map(planned);
     for (const [key, release] of set) moved.set(key, release);
     return brokenRequirement(dep, moved) === null;
@@ -204,9 +210,63 @@ class Planning {
     this.cache = cache;
     this.newerCache = new Map();
     this.valueCache = new Map();
+    this.sharedValues = new Map();
     this.horizons = new Map();
     // Requirement graphs for the rule-4 search, one per deployment, for this plan only.
     this.graphs = new Map();
+    // Work that depends only on what a deployment runs, shared by every deployment running
+    // the same releases (closers, and whether a single upgrade keeps requirements holding).
+    this.fingerprints = new Map();
+    this.closerCache = new Map();
+    this.shared = new Map();
+  }
+
+  /** Text that is the same for deployments running the same versions of the same packages. */
+  fingerprint(dep) {
+    if (!this.fingerprints.has(dep)) this.fingerprints.set(dep, runningFingerprint(dep));
+    return this.fingerprints.get(dep);
+  }
+
+  /** Whether upgrading only `key` to `release` keeps every requirement holding (rule 3). */
+  singleAllowed(dep, key, release) {
+    const { allowed } = this.sharedBy(dep, key);
+    if (!allowed.has(release)) allowed.set(release, brokenRequirement(dep, new Map([[key, release]])) === null);
+    return allowed.get(release);
+  }
+
+  /**
+   * For each set of versions of `key` that cover the same advisories, the newest newer
+   * release that rule 3 allows as a single upgrade, newest first, as {index, release}.
+   */
+  singleChoices(dep, key) {
+    const shared = this.sharedBy(dep, key);
+    if (!shared.choices) {
+      const matrix = this.matrix(key);
+      const decided = new Set();
+      const newer = this.newer(dep, key);
+      shared.choices = [];
+      for (let n = newer.length - 1; n >= 0; n -= 1) {
+        const release = newer[n];
+        const index = matrix.position.get(release);
+        if (decided.has(matrix.segment[index]) || !this.singleAllowed(dep, key, release)) continue;
+        decided.add(matrix.segment[index]);
+        shared.choices.push({ index, release });
+      }
+    }
+    return shared.choices;
+  }
+
+  /** What deployments running the same releases share about package `key`. */
+  sharedBy(dep, key) {
+    let byKey = this.shared.get(dep);
+    if (!byKey) {
+      const id = this.fingerprint(dep);
+      byKey = this.shared.get(id) || new Map();
+      this.shared.set(id, byKey);
+      this.shared.set(dep, byKey);
+    }
+    if (!byKey.has(key)) byKey.set(key, { allowed: new Map(), choices: null });
+    return byKey.get(key);
   }
 
   /** A per-deployment, per-package memo of `compute`. */
@@ -241,9 +301,13 @@ class Planning {
 
   /** Releases that would close an open exposure: newer, not yanked, outside its ranges. */
   closers(dep, exposure) {
-    const matrix = this.matrix(exposure.key);
-    const column = matrix.covers[matrix.indexOf.get(exposure.advisory_id)];
-    return this.newer(dep, exposure.key).filter((release) => !column[matrix.position.get(release)]);
+    const id = `${exposure.key}\n${this.start(dep, exposure.key)}\n${exposure.advisory_id}`;
+    if (!this.closerCache.has(id)) {
+      const matrix = this.matrix(exposure.key);
+      const column = matrix.covers[matrix.indexOf.get(exposure.advisory_id)];
+      this.closerCache.set(id, this.newer(dep, exposure.key).filter((release) => !column[matrix.position.get(release)]));
+    }
+    return this.closerCache.get(id);
   }
 
   horizon(dep) {
@@ -262,8 +326,15 @@ class Planning {
 
   /** {matrix, value, covering} of moving `key` on the deployment (see packageValues). */
   values(dep, key) {
-    return Planning.remembered(this.valueCache, dep, key,
-      () => packageValues(this, dep, key, this.exposuresOf(dep, key)));
+    return Planning.remembered(this.valueCache, dep, key, () => {
+      // The values depend on the deployment only through these, so deployments that agree
+      // on them share one computation.
+      const exposures = this.exposuresOf(dep, key);
+      const open = exposures.map((exposure) => `${exposure.advisory_id}@${exposure.fix_by}`).join('\n');
+      const id = `${key}\n${dep.criticality}\n${this.horizon(dep)}\n${open}`;
+      if (!this.sharedValues.has(id)) this.sharedValues.set(id, packageValues(this, dep, key, exposures));
+      return this.sharedValues.get(id);
+    });
   }
 
   /** Value of moving `key` to `release` on the deployment. */
@@ -307,32 +378,77 @@ function baselinePlan(state, day, slots, cache) {
 
   const plan = new PlanBuilder(slots);
   // A listed exposure that found no upgrade can only find one once its deployment has more
-  // upgrades planned or its package has more versions planned (slots used only grow).
-  const stamp = (dep, key) => `${plan.plannedFor(dep.deployment_id).size}:${plan.plannedVersions(key)}`;
+  // upgrades planned or its package has more versions planned (slots used only grow), so a
+  // walk looks again only at those (`changed`), in the listed order.
+  const changed = new Uint8Array(listed.length).fill(1);
+  const byDeployment = new Map();
+  const byPackage = new Map();
+  listed.forEach((item, i) => {
+    if (!byDeployment.has(item.dep)) byDeployment.set(item.dep, []);
+    byDeployment.get(item.dep).push(i);
+    if (!byPackage.has(item.exposure.key)) byPackage.set(item.exposure.key, []);
+    byPackage.get(item.exposure.key).push(i);
+  });
+  const add = (dep, key, release) => {
+    const versions = plan.plannedVersions(key);
+    plan.add(dep, key, release);
+    for (const i of byDeployment.get(dep) || []) changed[i] = 1;
+    if (plan.plannedVersions(key) > versions) for (const i of byPackage.get(key) || []) changed[i] = 1;
+  };
   const walk = () => {
     let added = false;
-    for (const item of listed) {
-      const { dep, exposure, closers } = item;
-      if (plan.has(dep.deployment_id, exposure.key) || item.failed === stamp(dep, exposure.key)) continue;
+    for (let i = 0; i < listed.length; i += 1) {
+      if (!changed[i]) continue;
+      changed[i] = 0;
+      const { dep, exposure, closers } = listed[i];
+      if (plan.has(dep.deployment_id, exposure.key)) continue;
+      // With nothing planned for the deployment yet, rule 3 for one upgrade depends only on
+      // what it runs, which deployments running the same releases share.
+      const alone = plan.plannedFor(dep.deployment_id).size === 0;
       const release = closers.find((closer) => {
         const set = new Map([[exposure.key, closer]]);
-        return plan.fits(dep, set) && plan.allows(dep, set);
+        if (!plan.fits(dep, set)) return false;
+        return alone ? planning.singleAllowed(dep, exposure.key, closer) : plan.allows(dep, set);
       });
       if (release) {
-        plan.add(dep, exposure.key, release);
+        add(dep, exposure.key, release);
         added = true;
-      } else {
-        item.failed = stamp(dep, exposure.key);
       }
     }
     return added;
   };
   const hopeless = new Set();
+  // A set that did not fit can only fit once its deployment has more upgrades planned or a
+  // package it runs has more versions planned (a shared slot may then cost nothing); the
+  // slots left only shrink.
+  const roomStamp = (dep) => {
+    let versions = 0;
+    for (const key of dep.packages.keys()) versions += plan.plannedVersions(key);
+    return `${plan.plannedFor(dep.deployment_id).size}:${versions}`;
+  };
   const addSmallestSet = () => {
+    const stamps = new Map();
+    const stampOf = (dep) => {
+      if (!stamps.has(dep)) stamps.set(dep, roomStamp(dep));
+      return stamps.get(dep);
+    };
+    // The plan does not change during a pass until a set is added, so a search that found
+    // nothing finds nothing again for a deployment running the same releases with the same
+    // upgrades planned, for the same package and closers.
+    const failures = new Map();
+    const failureOf = (dep, key, closers) => {
+      if (!failures.has(closers)) failures.set(closers, new Map());
+      const planned = [...plan.plannedFor(dep.deployment_id)]
+        .map(([name, release]) => `${name}@${release.text}`).sort();
+      // The running releases end at the blank line; the package and its planned upgrades follow.
+      return { byCase: failures.get(closers), id: [planning.fingerprint(dep), '', key, ...planned].join('\n') };
+    };
     for (const item of listed) {
       const { dep, exposure, closers } = item;
       if (hopeless.has(item) || plan.has(dep.deployment_id, exposure.key)) continue;
-      const found = smallestUpgradeSet({
+      if (item.tooBig !== undefined && item.tooBig === stampOf(dep)) continue;
+      const { byCase, id } = failureOf(dep, exposure.key, closers);
+      const found = byCase.get(id) || smallestUpgradeSet({
         dep,
         planned: plan.plannedFor(dep.deployment_id),
         key: exposure.key,
@@ -343,11 +459,13 @@ function baselinePlan(state, day, slots, cache) {
         budget: plan.slots - plan.used,
       });
       if (found.set) {
-        plan.addSet(dep, found.set);
+        for (const [key, release] of found.set) add(dep, key, release);
         return true;
       }
+      byCase.set(id, found);
       // More planned upgrades only add constraints; only freed slots can make a set fit.
       if (!found.costLimited) hopeless.add(item);
+      else item.tooBig = stampOf(dep);
     }
     return false;
   };
@@ -432,17 +550,10 @@ function packageValues(planning, dep, key, exposures) {
  * versions that close an open exposure count.
  */
 function singleOptions(planning, dep, key, exposures) {
-  const { matrix, value, covering } = planning.values(dep, key);
+  const { value, covering } = planning.values(dep, key);
   const options = [];
-  const decided = new Set();
-  const newer = planning.newer(dep, key);
-  for (let n = newer.length - 1; n >= 0; n -= 1) {
-    const release = newer[n];
-    const i = matrix.position.get(release);
-    if (decided.has(matrix.segment[i])) continue;
-    if (brokenRequirement(dep, new Map([[key, release]])) !== null) continue;
-    decided.add(matrix.segment[i]);
-    if (covering[i] < exposures.length) options.push({ index: i, release, value: value[i] });
+  for (const { index, release } of planning.singleChoices(dep, key)) {
+    if (covering[index] < exposures.length) options.push({ index, release, value: value[index] });
   }
   return options;
 }
@@ -464,6 +575,13 @@ function exposuresByPackage(dep) {
 
 /** Releases that close at least one of `exposures` (all of one package), oldest first. */
 function closersOfAny(planning, dep, exposures) {
+  const ids = exposures.map((exposure) => exposure.advisory_id).sort().join(' ');
+  const id = `any\n${exposures[0].key}\n${planning.start(dep, exposures[0].key)}\n${ids}`;
+  if (!planning.closerCache.has(id)) planning.closerCache.set(id, unionOfClosers(planning, dep, exposures));
+  return planning.closerCache.get(id);
+}
+
+function unionOfClosers(planning, dep, exposures) {
   const found = new Set();
   for (const exposure of exposures) for (const release of planning.closers(dep, exposure)) found.add(release);
   const { position } = planning.matrix(exposures[0].key);
@@ -498,11 +616,9 @@ function collectCandidates(planning, slots) {
   wanted.sort((a, b) => (b.weight - a.weight) || compareStrings(a.dep.deployment_id, b.dep.deployment_id)
     || compareStrings(a.key, b.key));
   const sets = new Map();
-  const fingerprints = new Map();
   let budget = CANDIDATE_VISIT_BUDGET;
   for (const { dep, key, unclosed } of wanted) {
-    if (!fingerprints.has(dep)) fingerprints.set(dep, runningFingerprint(dep));
-    const id = `${fingerprints.get(dep)}\n#${key}`;
+    const id = `${planning.fingerprint(dep)}\n#${key}`;
     if (!sets.has(id)) {
       if (budget <= 0) continue;
       const found = smallestUpgradeSet({
@@ -515,6 +631,9 @@ function collectCandidates(planning, slots) {
         budget: slots,
         rank: (name, release) => -planning.valueOf(dep, name, release),
         maxVisits: Math.min(CANDIDATE_SET_VISITS, budget),
+        // Candidates are optional and bounded by visits; narrowing each branch would cost
+        // more than the sets it could save there.
+        narrowEach: false,
       }, CANDIDATE_SET_SIZE);
       budget -= found.visits;
       sets.set(id, found.set);
@@ -767,8 +886,7 @@ function fillRuleFour(planning, plan) {
         graphs: planning.graphs,
         cost: (key, release) => plan.itemCost(dep.packages.get(key).ecosystem, key, release),
         budget: plan.slots - plan.used,
-        rank: (key, release) => NEW_SLOT_RANK * plan.itemCost(dep.packages.get(key).ecosystem, key, release)
-          - planning.valueOf(dep, key, release),
+        rank: rankFor(planning, plan, dep),
       });
       if (found.set) {
         plan.addSet(dep, found.set);
@@ -778,6 +896,23 @@ function fillRuleFour(planning, plan) {
       }
     }
   }
+}
+
+/**
+ * How a rule-4 search of `dep` orders upgrades while the plan stays as it is: slots already
+ * on the plan first, then the most valuable. Looks up each package's values once.
+ */
+function rankFor(planning, plan, dep) {
+  const byKey = new Map();
+  return (key, release) => {
+    let known = byKey.get(key);
+    if (!known) {
+      known = { ecosystem: dep.packages.get(key).ecosystem, ...planning.values(dep, key) };
+      byKey.set(key, known);
+    }
+    const value = known.value[known.matrix.position.get(release)];
+    return NEW_SLOT_RANK * plan.itemCost(known.ecosystem, key, release) - value;
+  };
 }
 
 /**

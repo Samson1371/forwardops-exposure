@@ -71,6 +71,26 @@ function brokenRequirement(dep, moved) {
   return null;
 }
 
+/**
+ * Whether every requirement still holds (rule 3) once `key` moves to `release` on top of
+ * `planned` (key -> release), on which they all hold already: only those of and on `key` can
+ * change, so only they are checked.
+ */
+function holdsAdding(dep, planned, key, release) {
+  for (const requirement of release.requires) {
+    const target = planned.get(requirement.key) || runningRelease(dep, requirement.key);
+    if (!target || !insideRange(target.parsed, requirement.parsed)) return false;
+  }
+  for (const { holder, range } of dep.incoming.get(key) || []) {
+    if (!planned.has(holder) && !insideRange(release.parsed, range)) return false;
+  }
+  for (const held of planned.values()) {
+    const range = requirementOn(held, key);
+    if (range && !insideRange(release.parsed, range)) return false;
+  }
+  return true;
+}
+
 function runningRelease(dep, key) {
   const running = dep.packages.get(key);
   return running ? running.release : null;
@@ -82,10 +102,6 @@ const COST_LIMITED = 2;
 const SIZE_LIMITED = 4;
 const VISIT_LIMITED = 8;
 
-// Branches with fewer upgrades than this are not narrowed: most searches end within them, and
-// narrowing a dense deployment costs more than it saves there.
-const NARROW_FROM = 3;
-
 /**
  * Searches for a set of upgrades of one deployment that moves `key` to one of `targets` and,
  * added to the upgrades already planned for it, leaves every requirement holding (rule 3).
@@ -95,16 +111,19 @@ const NARROW_FROM = 3;
  * and never one already planned; every valid set is reachable that way, and the first one
  * found in that order (choices ordered by `rank`) is returned.
  *
- * A release with a requirement that no reachable version can meet is never tried. Beyond
- * that, two prunings keep chains of requirements from multiplying the work, and neither drops
- * a valid set. A branch of at least NARROW_FROM upgrades narrows what each unmoved package
- * could still run (stay, or one of its newer releases): starting next to the packages it
- * holds, a value goes when a requirement between it and a neighbouring package rules out
- * every value that neighbour has left, until nothing more goes. Such a value is in no valid
- * set, and a package left with no value means the branch has none. As every held package's
- * effect on the others is in those values, what remains of the branch depends on them alone,
- * so a branch that found nothing is remembered by them, with the slots and set size it had
- * left, and a later branch with the same values and no more room is not searched again.
+ * Two prunings keep chains of requirements from multiplying the work, and neither drops a
+ * valid set. Every branch, the first upgrade included, narrows what each unmoved package
+ * could still run (stay, or one of its newer releases): a value goes when a requirement
+ * between it and a neighbouring package rules out every value that neighbour has left, until
+ * nothing more goes. Such a value is in no valid set, and a package left with no value means
+ * the branch has none. As every held package's effect on the others is in those values, what
+ * remains of the branch depends on them alone, so a branch that found nothing is remembered
+ * by them. One that found nothing however much room it had is a dead end of the requirement
+ * graph, kept with the graph for the rest of the plan and every deployment running the same
+ * releases; one cut short by slots or set size is kept, with the room it had, only for this
+ * search (and those sharing `context`), and a later branch with the same values and no more
+ * room is not searched again. With `narrowEach` false only the planned upgrades narrow, which
+ * is cheaper per branch for a search bounded by maxVisits, and nothing is remembered.
  *
  * @param options.dep the deployment (packages, incoming)
  * @param options.planned Map key -> release already planned for the deployment
@@ -118,7 +137,9 @@ const NARROW_FROM = 3;
  * @param options.graphs Map deployment -> its requirement graph, to share between searches
  *   while releases and `newer` stay the same, such as those of one plan (optional)
  * @param options.context the failed branches remembered, to share between searches that
- *   differ only in maxSize and maxVisits (optional)
+ *   differ only in maxSize and maxVisits (optional); it lives as long as the caller keeps it,
+ *   one search by default
+ * @param options.narrowEach whether every branch narrows (default true)
  * @returns {set: Map|null, costLimited, sizeLimited, visitLimited}: why none was found, and
  *   `visits`, the sets examined
  */
@@ -126,7 +147,7 @@ function searchUpgradeSet(options) {
   const {
     dep, planned, key, targets, newer, rank,
     cost = () => 1, budget = Infinity, maxSize = Infinity, maxVisits = Infinity,
-    graphs = new Map(), context = {},
+    graphs = new Map(), context = {}, narrowEach = true,
   } = options;
   const outcome = {
     set: null, costLimited: false, sizeLimited: false, visitLimited: false, visits: 0,
@@ -134,30 +155,20 @@ function searchUpgradeSet(options) {
   if (!dep.packages.has(key) || planned.has(key)) return outcome;
   if (!context.failures) context.failures = new Map();
   const { failures } = context;
-  let graph = null;
-  const base = () => {
-    if (!graphs.has(dep)) graphs.set(dep, new RequirementGraph(dep, newer));
-    graph = graphs.get(dep);
-    if (!graph.covers(planned, key, targets)) {
-      graph = new RequirementGraph(dep, newer, unlisted(graph, planned, key, targets));
-    }
-    return graph.valuesWith(planned);
-  };
+  let graph = graphFor(graphs, dep, newer);
+  if (!graph.covers(planned, key, targets)) {
+    graph = new RequirementGraph(dep, newer, unlisted(graph, planned, key, targets));
+  }
+  const node = graph.plannedNode(planned);
+  const base = node.values;
+  if (!base) return outcome;
+  // Kept with the planned upgrades' node, as every search on top of them asks the same.
+  if (node.holds === undefined) node.holds = brokenRequirement(dep, planned) === null;
   const seen = new Map();
   const chosen = new Map();
   const fixed = (name) => planned.has(name) || chosen.has(name);
   let spent = 0;
-  const order = (list) => (rank ? list.slice().sort((a, b) => rank(a[0], a[1]) - rank(b[0], b[1])) : list);
-  const satisfiable = new Map();
-  const canHold = (requirement) => {
-    let answer = satisfiable.get(requirement);
-    if (answer === undefined) {
-      answer = canEverHold(dep, planned, newer, requirement);
-      satisfiable.set(requirement, answer);
-    }
-    return answer;
-  };
-  const possible = (release) => release.requires.every(canHold);
+  const order = (list) => (rank ? byRank(list, ([name, release]) => rank(name, release)) : list);
 
   const limited = (status) => {
     if (status & COST_LIMITED) outcome.costLimited = true;
@@ -165,15 +176,17 @@ function searchUpgradeSet(options) {
     return status;
   };
 
-  /** Tries `name` at `release` on top of a branch whose narrowed values `within` gives. */
-  const explore = (within, name, release) => {
-    chosen.set(name, release);
+  /** Tries `name` at `release` on top of a branch whose narrowed values are `values`. */
+  const explore = (values, name, release) => {
     const itemCost = cost(name, release);
+    // Over budget, the branch ends before it is examined: no need to visit it.
+    if (spent + itemCost > budget) return limited(COST_LIMITED);
+    chosen.set(name, release);
     spent += itemCost;
-    const status = visit(once(() => {
-      const values = within();
-      return values && graph.fix(values, name, release);
-    }));
+    const status = visit(() => {
+      if (!narrowEach) return base;
+      return values === base ? graph.valuesWithTarget(node, name, release) : graph.fix(values, name, release);
+    });
     spent -= itemCost;
     chosen.delete(name);
     return status;
@@ -192,65 +205,67 @@ function searchUpgradeSet(options) {
     return status;
   }
 
-  function branch(narrowed) {
-    if (spent > budget) return limited(COST_LIMITED);
+  /** The first requirement the chosen upgrades break on top of `planned`, or null. */
+  const brokenByChoice = () => {
+    // On top of planned upgrades that keep every requirement, one more upgrade can only
+    // break its own, which holdsAdding checks without going over the planned ones again.
+    if (chosen.size === 1 && node.holds) {
+      const [[name, release]] = chosen;
+      if (holdsAdding(dep, planned, name, release)) return null;
+    }
     const moved = new Map(planned);
     for (const [name, release] of chosen) moved.set(name, release);
-    const broken = brokenRequirement(dep, moved);
+    return brokenRequirement(dep, moved);
+  };
+
+  function branch(narrowed) {
+    const broken = brokenByChoice();
     if (!broken) {
       outcome.set = new Map(chosen);
       return FOUND;
     }
-    if (chosen.size < NARROW_FROM) return firstMends(narrowed, broken);
     const values = narrowed();
     if (!values) return 0;
-    const room = { size: maxSize - chosen.size, slots: budget - spent };
+    if (!narrowEach) return mendAll(values, broken);
     const id = graph.signature(values, fixed);
+    if (graph.deadEnds.has(id)) return 0;
+    const room = { size: maxSize - chosen.size, slots: budget - spent };
     const known = (failures.get(id) || []).find((f) => f.size >= room.size && f.slots >= room.slots);
     if (known) return limited(known.status);
     if (room.size <= 0) return limited(SIZE_LIMITED);
     let status = 0;
     for (const [name, release] of order(graph.mends(values, fixed, broken))) {
-      const result = explore(() => values, name, release);
+      const result = explore(values, name, release);
       if (result & (FOUND | VISIT_LIMITED)) return result;
       status |= result;
     }
-    remember(failures, id, {
-      size: status & SIZE_LIMITED ? room.size : Infinity,
-      slots: status & COST_LIMITED ? room.slots : Infinity,
-      status,
-    });
+    if (status === 0) {
+      graph.deadEnds.add(id);
+    } else {
+      remember(failures, id, {
+        size: status & SIZE_LIMITED ? room.size : Infinity,
+        slots: status & COST_LIMITED ? room.slots : Infinity,
+        status,
+      });
+    }
     return status;
   }
 
-  /** Mends on a short branch, ruling out releases with a requirement nothing could meet. */
-  function firstMends(narrowed, broken) {
+  /** Mends a branch that was not narrowed itself, so nothing about it can be remembered. */
+  function mendAll(values, broken) {
     if (chosen.size >= maxSize) return limited(SIZE_LIMITED);
-    const choices = [];
-    if (dep.packages.has(broken.required) && !fixed(broken.required)) {
-      for (const release of newer(broken.required)) {
-        if (insideRange(release.parsed, broken.range) && possible(release)) {
-          choices.push([broken.required, release]);
-        }
-      }
-    }
-    if (!fixed(broken.holder)) {
-      for (const release of newer(broken.holder)) {
-        if (possible(release)) choices.push([broken.holder, release]);
-      }
-    }
     let status = 0;
-    for (const [name, release] of order(choices)) {
-      const result = explore(narrowed, name, release);
+    for (const [name, release] of order(graph.mends(values, fixed, broken))) {
+      const result = explore(values, name, release);
       if (result & (FOUND | VISIT_LIMITED)) return result;
       status |= result;
     }
     return status;
   }
 
-  const start = once(base);
-  for (const [, release] of order(targets.filter(possible).map((target) => [key, target]))) {
-    const status = explore(start, key, release);
+  const open = targets.filter((target) => graph.allows(base, key, target));
+  for (const release of rank ? byRank(open, (target) => rank(key, target)) : open) {
+    const status = explore(base, key, release);
     if (status & (FOUND | VISIT_LIMITED)) break;
   }
   outcome.visits = seen.size;
@@ -258,29 +273,22 @@ function searchUpgradeSet(options) {
 }
 
 /**
- * Whether a requirement can hold on the deployment in some set of upgrades: the package it
- * names is planned inside the range, or runs (unplanned) at or can move to a version inside it.
+ * The requirement graph for what `dep` runs, from `graphs` (one plan's), shared by every
+ * deployment that runs the same releases.
  */
-function canEverHold(dep, planned, newer, requirement) {
-  const held = planned.get(requirement.key);
-  if (held) return insideRange(held.parsed, requirement.parsed);
-  const running = dep.packages.get(requirement.key);
-  if (!running) return false;
-  if (insideRange(running.release.parsed, requirement.parsed)) return true;
-  return newer(requirement.key).some((release) => insideRange(release.parsed, requirement.parsed));
-}
-
-/** `compute()`, worked out on the first call only. */
-function once(compute) {
-  let done = false;
-  let value;
-  return () => {
-    if (!done) {
-      value = compute();
-      done = true;
+function graphFor(graphs, dep, newer) {
+  let graph = graphs.get(dep);
+  if (!graph) {
+    const running = [...dep.packages].map(([name, { release }]) => `${name}@${release.text}`).sort();
+    const id = running.join('\n');
+    graph = graphs.get(id);
+    if (!graph) {
+      graph = new RequirementGraph(dep, newer);
+      graphs.set(id, graph);
     }
-    return value;
-  };
+    graphs.set(dep, graph);
+  }
+  return graph;
 }
 
 /** Planned releases and targets that are not running or newer, by package. */
@@ -292,6 +300,22 @@ function unlisted(graph, planned, key, targets) {
   for (const [name, release] of planned) add(name, release);
   for (const release of targets) add(key, release);
   return extra;
+}
+
+/**
+ * The choices lowest `rankOf` first, ties in list order, as a stable sort gives them. The
+ * first choice usually ends the search, so the rest are sorted only if it does not.
+ */
+function* byRank(list, rankOf) {
+  if (list.length === 0) return;
+  const at = list.map(rankOf);
+  let first = 0;
+  for (let i = 1; i < list.length; i += 1) if (at[i] < at[first]) first = i;
+  yield list[first];
+  const rest = [];
+  for (let i = 0; i < list.length; i += 1) if (i !== first) rest.push(i);
+  rest.sort((a, b) => at[a] - at[b]);
+  for (const i of rest) yield list[i];
 }
 
 function remember(failures, id, failure) {
@@ -333,13 +357,21 @@ class RequirementGraph {
     // Per package and release, per other package: the release that last kept it compatible.
     const width = this.names.length;
     this.supports = this.options.map((options) => new Int16Array(options.length * width).fill(-1));
-    this.narrowed = new Map();
+    this.root = null;
+    // Signatures of branches no set can complete, whatever the room: for every search of the plan.
+    this.deadEnds = new Set();
+    this.coveredLists = new WeakSet();
   }
 
   /** Whether every release of `planned` and `releases` (of `name`) is among the options. */
   covers(planned, name, releases) {
     for (const release of planned.values()) if (!this.position.has(release)) return false;
-    return releases.every((release) => this.position.has(release)) && this.index.has(name);
+    if (!this.index.has(name)) return false;
+    // Lists of targets recur (closers are shared), so each is checked once.
+    if (this.coveredLists.has(releases)) return true;
+    const covered = releases.every((release) => this.position.has(release));
+    if (covered) this.coveredLists.add(releases);
+    return covered;
   }
 
   /** Whether release `a` of package `p` and release `b` of `q` keep the requirements between them. */
@@ -358,10 +390,14 @@ class RequirementGraph {
     return a === 0 || this.options[p][a].requires.every((requirement) => this.index.has(requirement.key));
   }
 
-  /** The narrowed values with `planned` (key -> release) held; null when nothing can hold. */
-  valuesWith(planned) {
-    const id = setSignature(planned);
-    if (!this.narrowed.has(id)) {
+  /**
+   * The narrowed values with `planned` (key -> release) held, as {values, targets, holds};
+   * values are null when nothing can hold, and `holds` (whether every requirement holds with
+   * the planned upgrades) is left for the search to fill in. Remembered along the order
+   * planned upgrades were added, so a plan that grows by one upgrade narrows only for that one.
+   */
+  plannedNode(planned) {
+    if (!this.root) {
       let values = this.options.map((options, p) => {
         const bits = new Uint32Array(this.words[p]);
         for (let a = 0; a < options.length; a += 1) {
@@ -369,10 +405,37 @@ class RequirementGraph {
         }
         return bits;
       });
-      for (const [name, release] of planned) values = values && this.fix(values, name, release);
-      this.narrowed.set(id, values);
+      values = this.narrow(values, this.names.map((name, p) => p));
+      this.root = {
+        values, next: new Map(), targets: new Map(), holds: undefined,
+      };
     }
-    return this.narrowed.get(id);
+    let node = this.root;
+    for (const [name, release] of planned) {
+      let next = node.next.get(release);
+      if (!next) {
+        next = {
+          values: node.values && this.fix(node.values, name, release),
+          next: new Map(),
+          targets: new Map(),
+          holds: undefined,
+        };
+        node.next.set(release, next);
+      }
+      node = next;
+    }
+    return node;
+  }
+
+  /** The values of `node` (from plannedNode) with `name` held at `release` as well, remembered. */
+  valuesWithTarget(node, name, release) {
+    if (!node.targets.has(release)) node.targets.set(release, this.fix(node.values, name, release));
+    return node.targets.get(release);
+  }
+
+  /** Whether `values` still let `name` run `release`. */
+  allows(values, name, release) {
+    return has(values[this.index.get(name)], this.position.get(release));
   }
 
   /** `values` with `name` held at `release`, narrowed again; null when nothing can hold. */
@@ -500,5 +563,5 @@ function setSignature(chosen) {
 }
 
 module.exports = {
-  requirementGraph, brokenRequirement, searchUpgradeSet, smallestUpgradeSet, compareStrings,
+  requirementGraph, brokenRequirement, holdsAdding, searchUpgradeSet, smallestUpgradeSet, compareStrings,
 };
