@@ -588,6 +588,7 @@ class App {
     const {
       callerKey, route, params, path, rawBody, body, key, recordedUpgrades, stage,
     } = request;
+    state.changed();
     if (!state.idempotency.has(callerKey)) state.idempotency.set(callerKey, new Map());
     const keys = state.idempotency.get(callerKey);
     const canon = v.canonical(rawBody);

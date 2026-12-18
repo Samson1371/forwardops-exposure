@@ -45,6 +45,10 @@ class State {
     this.advisoriesByPackage = new Map();
     this.plans = new Map();
     this.idempotency = new Map();
+    // Counts the requests run against the state (see changed), which the summary of today
+    // is kept for: it reads every exposure, and reads of it can queue behind a plan.
+    this.changes = 0;
+    this.todaysSummary = null;
     if (reset) this.loadReset(reset);
   }
 
@@ -340,7 +344,20 @@ class State {
   }
 
   /** The summary of §11, now or as of the end of day `asOf` with that day's weights. */
+  /** Marks the state as possibly changed by a request, so nothing kept about it is reused. */
+  changed() {
+    this.changes += 1;
+  }
+
   summary(asOf = null) {
+    if (asOf !== null) return this.summaryOn(asOf);
+    if (!this.todaysSummary || this.todaysSummary.changes !== this.changes) {
+      this.todaysSummary = { changes: this.changes, summary: this.summaryOn(null) };
+    }
+    return { ...this.todaysSummary.summary };
+  }
+
+  summaryOn(asOf) {
     const day = asOf === null ? this.highestDay : asOf;
     let open = 0;
     let overdue = 0;
