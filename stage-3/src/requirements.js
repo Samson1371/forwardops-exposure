@@ -160,10 +160,22 @@ function searchUpgradeSet(options) {
     graph = new RequirementGraph(dep, newer, unlisted(graph, planned, key, targets));
   }
   const node = graph.plannedNode(planned);
-  const base = node.values;
-  if (!base) return outcome;
   // Kept with the planned upgrades' node, as every search on top of them asks the same.
   if (node.holds === undefined) node.holds = brokenRequirement(dep, planned) === null;
+  // The first target the slots allow, in order, is what the search tries first; if it holds
+  // on its own it is the answer, and narrowing (not yet done for these planned upgrades)
+  // can be skipped.
+  if (node.values === undefined && node.holds && maxVisits >= 1) {
+    const affordable = (target) => cost(key, target) <= budget;
+    const first = firstAffordable(targets, affordable, rank && ((target) => rank(key, target)));
+    if (first && holdsAdding(dep, planned, key, first)) {
+      outcome.set = new Map([[key, first]]);
+      outcome.visits = 1;
+      return outcome;
+    }
+  }
+  const base = graph.valuesAt(node);
+  if (!base) return outcome;
   const seen = new Map();
   const chosen = new Map();
   const fixed = (name) => planned.has(name) || chosen.has(name);
@@ -272,6 +284,22 @@ function searchUpgradeSet(options) {
   return outcome;
 }
 
+/** The first of `targets` that `affordable` accepts, by lowest `rankOf` (ties in list order). */
+function firstAffordable(targets, affordable, rankOf) {
+  let best;
+  let bestRank;
+  for (const target of targets) {
+    if (!affordable(target)) continue;
+    if (!rankOf) return target;
+    const at = rankOf(target);
+    if (best === undefined || at < bestRank) {
+      best = target;
+      bestRank = at;
+    }
+  }
+  return best;
+}
+
 /**
  * The requirement graph for what `dep` runs, from `graphs` (one plan's), shared by every
  * deployment that runs the same releases.
@@ -357,6 +385,7 @@ class RequirementGraph {
     // Per package and release, per other package: the release that last kept it compatible.
     const width = this.names.length;
     this.supports = this.options.map((options) => new Int16Array(options.length * width).fill(-1));
+    this.ranges = new Array(width);
     this.root = null;
     // Signatures of branches no set can complete, whatever the room: for every search of the plan.
     this.deadEnds = new Set();
@@ -374,15 +403,20 @@ class RequirementGraph {
     return covered;
   }
 
-  /** Whether release `a` of package `p` and release `b` of `q` keep the requirements between them. */
-  compatible(p, a, q, b) {
-    if (a === 0 && b === 0) return true;
-    const first = this.options[p][a];
-    const second = this.options[q][b];
-    const onQ = requirementOn(first, this.names[q]);
-    if (onQ && !insideRange(second.parsed, onQ)) return false;
-    const onP = requirementOn(second, this.names[p]);
-    return !onP || insideRange(first.parsed, onP);
+  /** For each release of package `p`, the range it requires of `q` (or undefined). */
+  needs(p, q) {
+    if (!this.ranges[p]) {
+      // Every neighbour's at once, in one pass over the releases' requirements.
+      const byNeighbour = new Map(this.neighbors[p].map((n) => [n, new Array(this.options[p].length)]));
+      this.options[p].forEach((release, a) => {
+        for (const requirement of release.requires) {
+          const ranges = byNeighbour.get(this.index.get(requirement.key));
+          if (ranges) ranges[a] = requirement.parsed;
+        }
+      });
+      this.ranges[p] = byNeighbour;
+    }
+    return this.ranges[p].get(q);
   }
 
   /** A moved release whose requirement names a package the deployment does not run never holds. */
@@ -397,29 +431,12 @@ class RequirementGraph {
    * planned upgrades were added, so a plan that grows by one upgrade narrows only for that one.
    */
   plannedNode(planned) {
-    if (!this.root) {
-      let values = this.options.map((options, p) => {
-        const bits = new Uint32Array(this.words[p]);
-        for (let a = 0; a < options.length; a += 1) {
-          if (this.standsAlone(p, a)) bits[a >>> 5] |= 1 << (a & 31);
-        }
-        return bits;
-      });
-      values = this.narrow(values, this.names.map((name, p) => p));
-      this.root = {
-        values, next: new Map(), targets: new Map(), holds: undefined,
-      };
-    }
+    if (!this.root) this.root = trieNode(null, null, null);
     let node = this.root;
     for (const [name, release] of planned) {
       let next = node.next.get(release);
       if (!next) {
-        next = {
-          values: node.values && this.fix(node.values, name, release),
-          next: new Map(),
-          targets: new Map(),
-          holds: undefined,
-        };
+        next = trieNode(node, name, release);
         node.next.set(release, next);
       }
       node = next;
@@ -427,9 +444,34 @@ class RequirementGraph {
     return node;
   }
 
+  /** The narrowed values of `node` (from plannedNode), worked out when first asked for. */
+  valuesAt(node) {
+    if (node.values !== undefined) return node.values;
+    // From the nearest node whose values are known, every upgrade added since is held at once
+    // and narrowed once: the same values as adding them one by one.
+    const added = [];
+    let known = node;
+    while (known.parent && known.values === undefined) {
+      added.unshift(known);
+      known = known.parent;
+    }
+    if (known.values === undefined) {
+      const values = this.options.map((options, p) => {
+        const bits = new Uint32Array(this.words[p]);
+        for (let a = 0; a < options.length; a += 1) {
+          if (this.standsAlone(p, a)) bits[a >>> 5] |= 1 << (a & 31);
+        }
+        return bits;
+      });
+      known.values = this.narrow(values, this.names.map((name, p) => p));
+    }
+    if (added.length > 0) node.values = known.values && this.fixAll(known.values, added);
+    return node.values;
+  }
+
   /** The values of `node` (from plannedNode) with `name` held at `release` as well, remembered. */
   valuesWithTarget(node, name, release) {
-    if (!node.targets.has(release)) node.targets.set(release, this.fix(node.values, name, release));
+    if (!node.targets.has(release)) node.targets.set(release, this.fix(this.valuesAt(node), name, release));
     return node.targets.get(release);
   }
 
@@ -440,13 +482,23 @@ class RequirementGraph {
 
   /** `values` with `name` held at `release`, narrowed again; null when nothing can hold. */
   fix(values, name, release) {
-    const p = this.index.get(name);
-    const a = this.position.get(release);
-    if (!has(values[p], a)) return null;
+    return this.fixAll(values, [{ name, release }]);
+  }
+
+  /** `values` with each of `held` ({name, release}) held, narrowed again; null when nothing can hold. */
+  fixAll(values, held) {
     const next = values.slice();
-    next[p] = new Uint32Array(this.words[p]);
-    next[p][a >>> 5] = 1 << (a & 31);
-    return this.narrow(next, [...this.neighbors[p], p]);
+    const start = new Set();
+    for (const { name, release } of held) {
+      const p = this.index.get(name);
+      const a = this.position.get(release);
+      if (!has(values[p], a)) return null;
+      next[p] = new Uint32Array(this.words[p]);
+      next[p][a >>> 5] = 1 << (a & 31);
+      for (const q of this.neighbors[p]) start.add(q);
+      start.add(p);
+    }
+    return this.narrow(next, [...start]);
   }
 
   /** Drops every value with no compatible value left in some neighbour, until none changes. */
@@ -476,7 +528,10 @@ class RequirementGraph {
     return values;
   }
 
-  /** Whether every neighbour of `p` still has a value compatible with release `a` of `p`. */
+  /**
+   * Whether every neighbour of `p` still has a value compatible with release `a` of `p`: one
+   * where the requirements between the two releases hold, or neither moves.
+   */
   supported(values, p, a) {
     const supports = this.supports[p];
     const row = a * this.names.length;
@@ -485,8 +540,14 @@ class RequirementGraph {
       const last = supports[row + q];
       if (last >= 0 && has(domain, last)) continue;
       let found = -1;
-      for (let b = 0; b < this.options[q].length && found < 0; b += 1) {
-        if (has(domain, b) && this.compatible(p, a, q, b)) found = b;
+      const onQ = this.needs(p, q)[a];
+      const onP = this.needs(q, p);
+      const release = this.options[p][a].parsed;
+      const others = this.options[q];
+      for (let b = 0; b < others.length && found < 0; b += 1) {
+        if (!has(domain, b)) continue;
+        const holdsOnQ = !onQ || insideRange(others[b].parsed, onQ);
+        if ((a === 0 && b === 0) || (holdsOnQ && (!onP[b] || insideRange(release, onP[b])))) found = b;
       }
       if (found < 0) return false;
       supports[row + q] = found;
@@ -518,6 +579,13 @@ class RequirementGraph {
     moves(broken.holder, () => true);
     return choices;
   }
+}
+
+/** A node of the planned-upgrades trie: `release` of `name` added below `parent`. */
+function trieNode(parent, name, release) {
+  return {
+    parent, name, release, values: undefined, next: new Map(), targets: new Map(), holds: undefined,
+  };
 }
 
 function has(bits, at) {
