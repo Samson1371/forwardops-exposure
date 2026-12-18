@@ -1,7 +1,7 @@
 # STATUS.md
 Owner: Lead. Updated after every report.
 Started: 2026-12-16 22:38 UTC (stage 1 job); stage 2 job 2026-12-17 04:32 UTC; stage 3 job 2026-12-18 04:17 UTC   Deadline: none given
-Now: stage 3 attempt 0: BUILD sent to Developer; PREP sent to Reviewer and Verifier (base e588c4f).
+Now: stage 3 attempt 0: Developer building (commits 4596e97..d945085, active); Reviewer and Verifier ready. A24 ruling sent 05:18.
 
 ## Stages
 | Stage | State | Opened (UTC) | Passed (UTC) | Pass commit | Tag |
@@ -31,9 +31,8 @@ Now: stage 3 attempt 0: BUILD sent to Developer; PREP sent to Reviewer and Verif
 | To | What | Commit | Sent (UTC) | Chased |
 |---|---|---|---|---|
 | Developer | BUILD stage 3 | base e588c4f | 2026-12-18 04:22 | |
-| Verifier | PREP stage 3 (own checks, stage-3 baseline plan for OBJ-3.1) | base e588c4f | 2026-12-18 04:22 | |
 
-Closed stage 3 orders: PREP Reviewer (sent 04:22, DONE 04:26 at ecd8f35 review/CHECKLIST-3.md; no AC objections; risk points forwarded to Developer as BUILD addendum).
+Closed stage 3 orders: PREP Reviewer (sent 04:22, DONE 04:26 at ecd8f35 review/CHECKLIST-3.md; no AC objections; risk points forwarded to Developer as BUILD addendum). PREP Verifier (sent 04:22, DONE 05:17 at d5dbe4e; question on A24 answered by RULING 05:18, PLAN.md 0c82279).
 Closed earlier orders: stages 1 and 2, all answered within 20 min.
 
 ## Non-blocking review notes
