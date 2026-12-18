@@ -234,11 +234,10 @@ def plan_check3(ctx, rec, day, slots, label, start=False, want=None, ac_rules=("
         rec.ok(ac_rules[1], f"{label}: plan == {sorted(want)}", got == want, sorted(want), sorted(got))
     if start:
         sp, amb = ctx.m.start_plan3(day, slots)
-        sp2, amb2 = ctx.m.start_plan3(day, slots, stop_when_full=True)
-        if got == sp or got == sp2:
-            rec.ok("AC-3.15", f"{label}: == stage-3 starting policy", True, sorted(sp)[:6],
-                   "matches" + (" (A24 stop-when-full reading)" if got != sp else ""))
-        elif amb or amb2:
+        if got == sp:
+            rec.ok("AC-3.15", f"{label}: == stage-3 starting policy (A24 ruling: slots never stop it)", True,
+                   sorted(sp)[:6], "matches")
+        elif amb:
             rec.note("AC-3.15", f"{label}: differs from the oracle's choice where the policy leaves the set free",
                      f"oracle {sorted(sp)[:6]} got {sorted(got)[:6]}")
         else:
@@ -802,9 +801,8 @@ def random_world3(c, rec, seed, steps, start=False):
                               f"seed {seed} plan day {day} slots {slots}", viol[:3]))
             if start and not viol:
                 sp, amb = ctx.m.start_plan3(day, slots)
-                sp2, _ = ctx.m.start_plan3(day, slots, stop_when_full=True)
                 got = {(u["deployment_id"], u["ecosystem"], u["package"], u["version"]) for u in ups}
-                if got not in (sp, sp2):
+                if got != sp:
                     if amb:
                         rec.note("AC-3.15", f"seed {seed} day {day} slots {slots}: free choice differs",
                                  f"oracle {sorted(sp)[:4]} got {sorted(got)[:4]}")

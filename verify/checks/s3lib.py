@@ -318,7 +318,8 @@ class Model3(Model2):
     def start_plan3(self, day, slots, stop_when_full=False):
         """The stage-3 starting policy. Returns (set of (did, eco, pkg, release text), ambiguous: bool).
         ambiguous = a fewest-upgrades set step had more than one choice (the policy leaves that free).
-        stop_when_full: PLAN.md A24 reading ("stops adding when the plan's slots are used up")."""
+        stop_when_full: the superseded A24 reading; the Lead's ruling (PLAN.md 0c82279) is that slots never stop
+        the policy by themselves (default False). Kept only for diagnostics."""
         cand = []
         for (did, aid) in self.exp:
             if self.eligible(did, day) and self.closers(did, aid):
