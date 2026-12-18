@@ -125,6 +125,10 @@ Run 2 had one plan over the limit: 1,002.4 ms on day 41 (slots 1,000). I repeate
 containers, exactly as the quarter asks it: 604, 560, 546, 493 and 634 ms (`probe-plan-seed29-day41.txt`). On its own this
 would be the same intermittent call as attempt 1. The chain-fleet times in section 3 are not intermittent.
 
+During the round, uncommitted Developer edits appeared in stage-3/ (dated 06:38 to 07:04 local), after my interim finding.
+They overlap load run 3, the day-41 probes and OBJ-3.1, but not run 2 (06:00 to 06:19) or the chain runs (before 05:25). No
+result here includes those edits: every image was built from a clean clone at 1bea43c.
+
 ## 5. Per AC
 
 | AC | Result | Evidence |
