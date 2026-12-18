@@ -1,0 +1,90 @@
+== health_reset
+   0.2s
+== auth
+   0.2s
+== order
+   0.1s
+== days
+   0.2s
+== versions
+   0.2s
+== ranges
+   0.1s
+== names
+   0.2s
+== validation
+   0.2s
+== tokens
+   0.1s
+== release_adv
+   0.2s
+== scans_deps
+  NOTE AC-1.30  windows order in record for input [5,1] | expected  | got returned [5, 1] (spec gives no order; not a failure)
+   0.3s
+== exposure_life
+   0.2s
+== listing
+   1.1s
+== plans
+  NOTE AC-1.4   ssl upgrades (cannot close A3: every version inside) | expected  | got 0 ssl upgrades
+   0.2s
+== summary
+   0.1s
+== idem
+   0.3s
+== concurrency
+   1.2s
+== model
+   8.5s
+== export
+   1.9s
+== targets
+  NOTE AC-1.18  GET //health | expected  | got answered as /health (200); spec silent on normalization
+  NOTE AC-1.18  GET //deployments/d1 | expected  | got answered as /deployments/d1 (200); spec silent on normalization
+  NOTE AC-1.18  GET //summary | expected  | got answered as /summary (200); spec silent on normalization
+   0.5s
+== restart
+   8.9s
+== baseline
+  NOTE AC-1.39  section 14 policy comparison | expected  | got skipped: no --baseline-base given
+   0.0s
+
+== verdict per AC
+AC-1.1    PASS
+AC-1.2    PASS
+AC-1.3    PASS
+AC-1.4    PASS
+AC-1.5    PASS
+AC-1.6    PASS
+AC-1.9    PASS
+AC-1.11   PASS
+AC-1.12   PASS
+AC-1.13   PASS
+AC-1.14   PASS
+AC-1.15   PASS
+AC-1.16   PASS
+AC-1.17   PASS
+AC-1.18   PASS
+AC-1.19   PASS
+AC-1.20   PASS
+AC-1.21   PASS
+AC-1.22   PASS
+AC-1.23   PASS
+AC-1.24   PASS
+AC-1.25   PASS
+AC-1.26   PASS
+AC-1.27   PASS
+AC-1.28   PASS
+AC-1.29   PASS
+AC-1.30   PASS
+AC-1.31   PASS
+AC-1.32   PASS
+AC-1.33   PASS
+AC-1.34   PASS
+AC-1.35   PASS
+AC-1.36   PASS
+AC-1.37   PASS
+AC-1.38   PASS
+AC-1.39   PASS
+
+rows: {'PASS': 830, 'FAIL': 0, 'NOTE': 6}  time 25s  transport errors: 21

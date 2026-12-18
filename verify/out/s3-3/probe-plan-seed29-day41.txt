@@ -1,0 +1,5 @@
+probe day 41 slots 1000 as in the quarter: plan 201 604.3 ms
+probe day 41 slots 1000 as in the quarter: plan 201 559.8 ms
+probe day 41 slots 1000 as in the quarter: plan 201 546.1 ms
+probe day 41 slots 1000 as in the quarter: plan 201 493.2 ms
+probe day 41 slots 1000 as in the quarter: plan 201 634.4 ms

@@ -1,0 +1,8 @@
+weighted-repro1 fleet 300 deployments x 30 packages, 99 newer versions (3000 releases), 30 advisories, slots 1000 [closes]: 201, 9000 upgrades, 918 ms
+weighted-repro1 fleet 300 deployments x 30 packages, 99 newer versions (3000 releases), 30 advisories, slots 30 [closes]: 201, 329 upgrades, 243 ms
+weighted-repro1 fleet 300 deployments x 30 packages, 99 newer versions (3000 releases), 30 advisories, slots 5 [closes]: 201, 304 upgrades, 44427 ms
+rows {'PASS': 11, 'FAIL': 1, 'NOTE': 0}
+weighted-repro2 fleet 300 deployments x 30 packages, 99 newer versions (3000 releases), 30 advisories, slots 1000 [closes]: 201, 9000 upgrades, 955 ms
+weighted-repro2 fleet 300 deployments x 30 packages, 99 newer versions (3000 releases), 30 advisories, slots 30 [closes]: 201, 329 upgrades, 220 ms
+weighted-repro2 fleet 300 deployments x 30 packages, 99 newer versions (3000 releases), 30 advisories, slots 5 [closes]: 201, 304 upgrades, 44764 ms
+rows {'PASS': 11, 'FAIL': 1, 'NOTE': 0}

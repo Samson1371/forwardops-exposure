@@ -1,0 +1,158 @@
+df-verify-stage-3:1bea43c
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+healthy after .919785338 s
+  NOTE AC-3.6   weighted dead N=29 (30 packages), slots 30 | expected  | got note: rule 4 search skipped: d1/A1: more than 400000 candidate sets
+weighted dead N=29 (30 packages), slots 30: status 201, 0 upgrades, 18 ms
+  NOTE AC-3.6   weighted back N=29 (30 packages), slots 30 | expected  | got note: rule 4 search skipped: d1/A1: more than 400000 candidate sets
+weighted back N=29 (30 packages), slots 30: status 201, 0 upgrades, 9 ms
+weighted closes N=29 (30 packages), slots 30: status 201, 30 upgrades, 9 ms
+  NOTE AC-3.6   weighted closes N=29 (30 packages), slots 29 | expected  | got note: rule 4 search skipped: d1/A1: more than 400000 candidate sets
+weighted closes N=29 (30 packages), slots 29: status 201, 0 upgrades, 12 ms
+weighted closes N=29 (30 packages), slots 1000: status 201, 30 upgrades, 16 ms
+  NOTE AC-3.6   weighted pair N=27 (30 packages), slots 30 | expected  | got note: rule 4 search skipped: d1/A1: more than 400000 candidate sets
+weighted pair N=27 (30 packages), slots 30: status 201, 0 upgrades, 9 ms
+  NOTE AC-3.6   weighted steps N=29 (30 packages), slots 30 | expected  | got note: rule 4 search skipped: d1/A1: more than 400000 candidate sets
+weighted steps N=29 (30 packages), slots 30: status 201, 0 upgrades, 7 ms
+  NOTE AC-3.6   weighted dead N=29 (30 packages), slots 1000 | expected  | got note: rule 4 search skipped: d1/A1: more than 400000 candidate sets
+weighted dead N=29 (30 packages), slots 1000: status 201, 0 upgrades, 9 ms
+rows {'PASS': 24, 'FAIL': 0, 'NOTE': 6}
+chain weighted exit 0
+weighted fleet 1 deployments x 30 packages, 99 newer versions (3000 releases), 1 advisories, slots 1000 [dead]: 201, 0 upgrades, 79 ms
+weighted fleet 1 deployments x 30 packages, 99 newer versions (3000 releases), 1 advisories, slots 30 [dead]: 201, 0 upgrades, 61 ms
+weighted fleet 1 deployments x 30 packages, 99 newer versions (3000 releases), 1 advisories, slots 5 [dead]: 201, 0 upgrades, 35 ms
+weighted fleet 1 deployments x 30 packages, 99 newer versions (3000 releases), 30 advisories, slots 1000 [dead]: 201, 0 upgrades, 46 ms
+weighted fleet 1 deployments x 30 packages, 99 newer versions (3000 releases), 30 advisories, slots 30 [dead]: 201, 0 upgrades, 33 ms
+weighted fleet 1 deployments x 30 packages, 99 newer versions (3000 releases), 30 advisories, slots 5 [dead]: 201, 0 upgrades, 16 ms
+weighted fleet 1 deployments x 30 packages, 40 newer versions (1230 releases), 30 advisories, slots 1000 [dead]: 201, 0 upgrades, 13 ms
+weighted fleet 1 deployments x 30 packages, 40 newer versions (1230 releases), 30 advisories, slots 30 [dead]: 201, 0 upgrades, 10 ms
+weighted fleet 1 deployments x 30 packages, 40 newer versions (1230 releases), 30 advisories, slots 5 [dead]: 201, 0 upgrades, 8 ms
+weighted fleet 1 deployments x 30 packages, 40 newer versions (1230 releases), 1 advisories, slots 1000 [dead]: 201, 0 upgrades, 9 ms
+weighted fleet 1 deployments x 30 packages, 40 newer versions (1230 releases), 1 advisories, slots 30 [dead]: 201, 0 upgrades, 6 ms
+weighted fleet 1 deployments x 30 packages, 40 newer versions (1230 releases), 1 advisories, slots 5 [dead]: 201, 0 upgrades, 9 ms
+weighted fleet 10 deployments x 30 packages, 10 newer versions (330 releases), 30 advisories, slots 1000 [dead]: 201, 0 upgrades, 36 ms
+weighted fleet 10 deployments x 30 packages, 10 newer versions (330 releases), 30 advisories, slots 30 [dead]: 201, 0 upgrades, 28 ms
+weighted fleet 10 deployments x 30 packages, 10 newer versions (330 releases), 30 advisories, slots 5 [dead]: 201, 0 upgrades, 11 ms
+weighted fleet 30 deployments x 30 packages, 10 newer versions (330 releases), 30 advisories, slots 1000 [dead]: 201, 0 upgrades, 45 ms
+weighted fleet 30 deployments x 30 packages, 10 newer versions (330 releases), 30 advisories, slots 30 [dead]: 201, 0 upgrades, 35 ms
+weighted fleet 30 deployments x 30 packages, 10 newer versions (330 releases), 30 advisories, slots 5 [dead]: 201, 0 upgrades, 27 ms
+weighted fleet 300 deployments x 30 packages, 10 newer versions (330 releases), 30 advisories, slots 1000 [dead]: 201, 0 upgrades, 137 ms
+weighted fleet 300 deployments x 30 packages, 10 newer versions (330 releases), 30 advisories, slots 30 [dead]: 201, 0 upgrades, 150 ms
+weighted fleet 300 deployments x 30 packages, 10 newer versions (330 releases), 30 advisories, slots 5 [dead]: 201, 0 upgrades, 115 ms
+weighted fleet 300 deployments x 30 packages, 2 newer versions (90 releases), 30 advisories, slots 1000 [dead]: 201, 0 upgrades, 98 ms
+weighted fleet 300 deployments x 30 packages, 2 newer versions (90 releases), 30 advisories, slots 30 [dead]: 201, 0 upgrades, 98 ms
+weighted fleet 300 deployments x 30 packages, 2 newer versions (90 releases), 30 advisories, slots 5 [dead]: 201, 0 upgrades, 93 ms
+weighted fleet 300 deployments x 30 packages, 99 newer versions (3000 releases), 30 advisories, slots 1000 [dead]: 201, 0 upgrades, 182 ms
+weighted fleet 300 deployments x 30 packages, 99 newer versions (3000 releases), 30 advisories, slots 30 [dead]: 201, 0 upgrades, 189 ms
+weighted fleet 300 deployments x 30 packages, 99 newer versions (3000 releases), 30 advisories, slots 5 [dead]: 201, 0 upgrades, 197 ms
+weighted fleet 300 deployments x 30 packages, 99 newer versions (3000 releases), 30 advisories, slots 1000 [closes]: 201, 9000 upgrades, 852 ms
+weighted fleet 300 deployments x 30 packages, 99 newer versions (3000 releases), 30 advisories, slots 30 [closes]: 201, 329 upgrades, 199 ms
+  FAIL AC-3.16  weighted fleet 300 deployments x 30 packages, 99 newer versions (3000 releases), 30 advisories, slots 5 | expected 201 < 1000 ms | got 0 transport error: TimeoutError('timed out') 30031 ms
+weighted fleet 300 deployments x 30 packages, 99 newer versions (3000 releases), 30 advisories, slots 5: 0 transport error: TimeoutError('timed out') 30031 ms
+weighted fleet 300 deployments x 30 packages, 99 newer versions (3000 releases), 30 advisories, slots 1000 [lock]: 201, 9000 upgrades, 580 ms
+weighted fleet 300 deployments x 30 packages, 99 newer versions (3000 releases), 30 advisories, slots 30 [lock]: 201, 329 upgrades, 195 ms
+weighted fleet 300 deployments x 30 packages, 99 newer versions (3000 releases), 30 advisories, slots 5 [lock]: 201, 304 upgrades, 279 ms
+weighted fleet 300 deployments x 30 packages, 99 newer versions (3000 releases), 30 advisories, slots 1000 [lastonly]: 201, 9000 upgrades, 360 ms
+weighted fleet 300 deployments x 30 packages, 99 newer versions (3000 releases), 30 advisories, slots 30 [lastonly]: 201, 1226 upgrades, 150 ms
+weighted fleet 300 deployments x 30 packages, 99 newer versions (3000 releases), 30 advisories, slots 5 [lastonly]: 201, 1201 upgrades, 170 ms
+weighted fleet 300 deployments x 30 packages, 99 newer versions (3000 releases), 30 advisories, slots 1000 [firstonly]: 201, 9000 upgrades, 547 ms
+weighted fleet 300 deployments x 30 packages, 99 newer versions (3000 releases), 30 advisories, slots 30 [firstonly]: 201, 1226 upgrades, 189 ms
+weighted fleet 300 deployments x 30 packages, 99 newer versions (3000 releases), 30 advisories, slots 5 [firstonly]: 201, 1201 upgrades, 192 ms
+weighted fleet 1 deployments x 30 packages, 99 newer versions (3000 releases), 30 advisories, slots 1000 [lock]: 201, 30 upgrades, 148 ms
+weighted fleet 1 deployments x 30 packages, 99 newer versions (3000 releases), 30 advisories, slots 30 [lock]: 201, 30 upgrades, 98 ms
+weighted fleet 1 deployments x 30 packages, 99 newer versions (3000 releases), 30 advisories, slots 5 [lock]: 201, 5 upgrades, 59 ms
+weighted fleet 1 deployments x 30 packages, 99 newer versions (3000 releases), 1 advisories, slots 1000 [lastonly]: 201, 30 upgrades, 35 ms
+weighted fleet 1 deployments x 30 packages, 99 newer versions (3000 releases), 1 advisories, slots 30 [lastonly]: 201, 30 upgrades, 21 ms
+weighted fleet 1 deployments x 30 packages, 99 newer versions (3000 releases), 1 advisories, slots 5 [lastonly]: 201, 0 upgrades, 22 ms
+rows {'PASS': 120, 'FAIL': 1, 'NOTE': 0}
+fleet weighted exit 1
+weighted fleet 1 x 30 packages, 99 newer versions, 1 advisories: 1 plan + 49 reads in flight: 0 of 50 took >= 1 s; max []
+weighted fleet 300 x 30 packages, 99 newer versions, 30 advisories: 1 plan + 49 reads in flight: 0 of 50 took >= 1 s; max []
+rows {'PASS': 2, 'FAIL': 0, 'NOTE': 0}
+conc weighted exit 0
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+healthy after .912559901 s
+  NOTE AC-3.6   baseline dead N=29 (30 packages), slots 30 | expected  | got note: rule 4 search skipped: d1/A1: more than 400000 candidate sets
+baseline dead N=29 (30 packages), slots 30: status 201, 0 upgrades, 16 ms
+  NOTE AC-3.6   baseline back N=29 (30 packages), slots 30 | expected  | got note: rule 4 search skipped: d1/A1: more than 400000 candidate sets
+baseline back N=29 (30 packages), slots 30: status 201, 0 upgrades, 10 ms
+baseline closes N=29 (30 packages), slots 30: status 201, 30 upgrades, 45 ms
+  NOTE AC-3.6   baseline closes N=29 (30 packages), slots 29 | expected  | got note: rule 4 search skipped: d1/A1: more than 400000 candidate sets
+baseline closes N=29 (30 packages), slots 29: status 201, 0 upgrades, 35 ms
+baseline closes N=29 (30 packages), slots 1000: status 201, 30 upgrades, 30 ms
+  NOTE AC-3.6   baseline pair N=27 (30 packages), slots 30 | expected  | got note: rule 4 search skipped: d1/A1: more than 400000 candidate sets
+baseline pair N=27 (30 packages), slots 30: status 201, 0 upgrades, 9 ms
+  NOTE AC-3.6   baseline steps N=29 (30 packages), slots 30 | expected  | got note: rule 4 search skipped: d1/A1: more than 400000 candidate sets
+baseline steps N=29 (30 packages), slots 30: status 201, 0 upgrades, 12 ms
+  NOTE AC-3.6   baseline dead N=29 (30 packages), slots 1000 | expected  | got note: rule 4 search skipped: d1/A1: more than 400000 candidate sets
+baseline dead N=29 (30 packages), slots 1000: status 201, 0 upgrades, 20 ms
+rows {'PASS': 24, 'FAIL': 0, 'NOTE': 6}
+chain baseline exit 0
+baseline fleet 1 deployments x 30 packages, 99 newer versions (3000 releases), 1 advisories, slots 1000 [dead]: 201, 0 upgrades, 42 ms
+baseline fleet 1 deployments x 30 packages, 99 newer versions (3000 releases), 1 advisories, slots 30 [dead]: 201, 0 upgrades, 19 ms
+baseline fleet 1 deployments x 30 packages, 99 newer versions (3000 releases), 1 advisories, slots 5 [dead]: 201, 0 upgrades, 14 ms
+baseline fleet 1 deployments x 30 packages, 99 newer versions (3000 releases), 30 advisories, slots 1000 [dead]: 201, 0 upgrades, 45 ms
+baseline fleet 1 deployments x 30 packages, 99 newer versions (3000 releases), 30 advisories, slots 30 [dead]: 201, 0 upgrades, 28 ms
+baseline fleet 1 deployments x 30 packages, 99 newer versions (3000 releases), 30 advisories, slots 5 [dead]: 201, 0 upgrades, 15 ms
+baseline fleet 1 deployments x 30 packages, 40 newer versions (1230 releases), 30 advisories, slots 1000 [dead]: 201, 0 upgrades, 9 ms
+baseline fleet 1 deployments x 30 packages, 40 newer versions (1230 releases), 30 advisories, slots 30 [dead]: 201, 0 upgrades, 9 ms
+baseline fleet 1 deployments x 30 packages, 40 newer versions (1230 releases), 30 advisories, slots 5 [dead]: 201, 0 upgrades, 8 ms
+baseline fleet 1 deployments x 30 packages, 40 newer versions (1230 releases), 1 advisories, slots 1000 [dead]: 201, 0 upgrades, 7 ms
+baseline fleet 1 deployments x 30 packages, 40 newer versions (1230 releases), 1 advisories, slots 30 [dead]: 201, 0 upgrades, 7 ms
+baseline fleet 1 deployments x 30 packages, 40 newer versions (1230 releases), 1 advisories, slots 5 [dead]: 201, 0 upgrades, 7 ms
+baseline fleet 10 deployments x 30 packages, 10 newer versions (330 releases), 30 advisories, slots 1000 [dead]: 201, 0 upgrades, 20 ms
+baseline fleet 10 deployments x 30 packages, 10 newer versions (330 releases), 30 advisories, slots 30 [dead]: 201, 0 upgrades, 9 ms
+baseline fleet 10 deployments x 30 packages, 10 newer versions (330 releases), 30 advisories, slots 5 [dead]: 201, 0 upgrades, 10 ms
+baseline fleet 30 deployments x 30 packages, 10 newer versions (330 releases), 30 advisories, slots 1000 [dead]: 201, 0 upgrades, 23 ms
+baseline fleet 30 deployments x 30 packages, 10 newer versions (330 releases), 30 advisories, slots 30 [dead]: 201, 0 upgrades, 14 ms
+baseline fleet 30 deployments x 30 packages, 10 newer versions (330 releases), 30 advisories, slots 5 [dead]: 201, 0 upgrades, 23 ms
+baseline fleet 300 deployments x 30 packages, 10 newer versions (330 releases), 30 advisories, slots 1000 [dead]: 201, 0 upgrades, 80 ms
+baseline fleet 300 deployments x 30 packages, 10 newer versions (330 releases), 30 advisories, slots 30 [dead]: 201, 0 upgrades, 100 ms
+baseline fleet 300 deployments x 30 packages, 10 newer versions (330 releases), 30 advisories, slots 5 [dead]: 201, 0 upgrades, 61 ms
+baseline fleet 300 deployments x 30 packages, 2 newer versions (90 releases), 30 advisories, slots 1000 [dead]: 201, 0 upgrades, 50 ms
+baseline fleet 300 deployments x 30 packages, 2 newer versions (90 releases), 30 advisories, slots 30 [dead]: 201, 0 upgrades, 73 ms
+baseline fleet 300 deployments x 30 packages, 2 newer versions (90 releases), 30 advisories, slots 5 [dead]: 201, 0 upgrades, 45 ms
+baseline fleet 300 deployments x 30 packages, 99 newer versions (3000 releases), 30 advisories, slots 1000 [dead]: 201, 0 upgrades, 289 ms
+baseline fleet 300 deployments x 30 packages, 99 newer versions (3000 releases), 30 advisories, slots 30 [dead]: 201, 0 upgrades, 257 ms
+baseline fleet 300 deployments x 30 packages, 99 newer versions (3000 releases), 30 advisories, slots 5 [dead]: 201, 0 upgrades, 293 ms
+  FAIL AC-3.16  baseline fleet 300 deployments x 30 packages, 99 newer versions (3000 releases), 30 advisories, slots 1000 [closes]: POST /plans 3963 ms | expected < 1000 ms | got 3963 ms
+baseline fleet 300 deployments x 30 packages, 99 newer versions (3000 releases), 30 advisories, slots 1000 [closes]: 201, 9000 upgrades, 3963 ms
+  FAIL AC-3.16  baseline fleet 300 deployments x 30 packages, 99 newer versions (3000 releases), 30 advisories, slots 30 [closes]: POST /plans 4405 ms | expected < 1000 ms | got 4405 ms
+baseline fleet 300 deployments x 30 packages, 99 newer versions (3000 releases), 30 advisories, slots 30 [closes]: 201, 9000 upgrades, 4405 ms
+  FAIL AC-3.16  baseline fleet 300 deployments x 30 packages, 99 newer versions (3000 releases), 30 advisories, slots 5 [closes]: POST /plans 1306 ms | expected < 1000 ms | got 1306 ms
+baseline fleet 300 deployments x 30 packages, 99 newer versions (3000 releases), 30 advisories, slots 5 [closes]: 201, 1500 upgrades, 1306 ms
+  FAIL AC-3.16  baseline fleet 300 deployments x 30 packages, 99 newer versions (3000 releases), 30 advisories, slots 1000 [lock]: POST /plans 3249 ms | expected < 1000 ms | got 3249 ms
+baseline fleet 300 deployments x 30 packages, 99 newer versions (3000 releases), 30 advisories, slots 1000 [lock]: 201, 9000 upgrades, 3249 ms
+  FAIL AC-3.16  baseline fleet 300 deployments x 30 packages, 99 newer versions (3000 releases), 30 advisories, slots 30 [lock]: POST /plans 3202 ms | expected < 1000 ms | got 3202 ms
+baseline fleet 300 deployments x 30 packages, 99 newer versions (3000 releases), 30 advisories, slots 30 [lock]: 201, 9000 upgrades, 3202 ms
+  FAIL AC-3.16  baseline fleet 300 deployments x 30 packages, 99 newer versions (3000 releases), 30 advisories, slots 5 [lock]: POST /plans 1278 ms | expected < 1000 ms | got 1278 ms
+baseline fleet 300 deployments x 30 packages, 99 newer versions (3000 releases), 30 advisories, slots 5 [lock]: 201, 1500 upgrades, 1278 ms
+  FAIL AC-3.16  baseline fleet 300 deployments x 30 packages, 99 newer versions (3000 releases), 30 advisories, slots 1000 [lastonly]: POST /plans 4114 ms | expected < 1000 ms | got 4114 ms
+baseline fleet 300 deployments x 30 packages, 99 newer versions (3000 releases), 30 advisories, slots 1000 [lastonly]: 201, 9000 upgrades, 4114 ms
+  FAIL AC-3.16  baseline fleet 300 deployments x 30 packages, 99 newer versions (3000 releases), 30 advisories, slots 30 [lastonly]: POST /plans 4267 ms | expected < 1000 ms | got 4267 ms
+baseline fleet 300 deployments x 30 packages, 99 newer versions (3000 releases), 30 advisories, slots 30 [lastonly]: 201, 9000 upgrades, 4267 ms
+  FAIL AC-3.16  baseline fleet 300 deployments x 30 packages, 99 newer versions (3000 releases), 30 advisories, slots 5 [lastonly]: POST /plans 1293 ms | expected < 1000 ms | got 1293 ms
+baseline fleet 300 deployments x 30 packages, 99 newer versions (3000 releases), 30 advisories, slots 5 [lastonly]: 201, 1500 upgrades, 1293 ms
+  FAIL AC-3.16  baseline fleet 300 deployments x 30 packages, 99 newer versions (3000 releases), 30 advisories, slots 1000 [firstonly]: POST /plans 3445 ms | expected < 1000 ms | got 3445 ms
+baseline fleet 300 deployments x 30 packages, 99 newer versions (3000 releases), 30 advisories, slots 1000 [firstonly]: 201, 9000 upgrades, 3445 ms
+  FAIL AC-3.16  baseline fleet 300 deployments x 30 packages, 99 newer versions (3000 releases), 30 advisories, slots 30 [firstonly]: POST /plans 3334 ms | expected < 1000 ms | got 3334 ms
+baseline fleet 300 deployments x 30 packages, 99 newer versions (3000 releases), 30 advisories, slots 30 [firstonly]: 201, 9000 upgrades, 3334 ms
+  FAIL AC-3.16  baseline fleet 300 deployments x 30 packages, 99 newer versions (3000 releases), 30 advisories, slots 5 [firstonly]: POST /plans 1086 ms | expected < 1000 ms | got 1086 ms
+baseline fleet 300 deployments x 30 packages, 99 newer versions (3000 releases), 30 advisories, slots 5 [firstonly]: 201, 1500 upgrades, 1086 ms
+baseline fleet 1 deployments x 30 packages, 99 newer versions (3000 releases), 30 advisories, slots 1000 [lock]: 201, 30 upgrades, 69 ms
+baseline fleet 1 deployments x 30 packages, 99 newer versions (3000 releases), 30 advisories, slots 30 [lock]: 201, 30 upgrades, 31 ms
+baseline fleet 1 deployments x 30 packages, 99 newer versions (3000 releases), 30 advisories, slots 5 [lock]: 201, 5 upgrades, 56 ms
+baseline fleet 1 deployments x 30 packages, 99 newer versions (3000 releases), 1 advisories, slots 1000 [lastonly]: 201, 30 upgrades, 62 ms
+baseline fleet 1 deployments x 30 packages, 99 newer versions (3000 releases), 1 advisories, slots 30 [lastonly]: 201, 30 upgrades, 31 ms
+baseline fleet 1 deployments x 30 packages, 99 newer versions (3000 releases), 1 advisories, slots 5 [lastonly]: 201, 0 upgrades, 24 ms
+rows {'PASS': 112, 'FAIL': 12, 'NOTE': 0}
+fleet baseline exit 1
+baseline fleet 1 x 30 packages, 99 newer versions, 1 advisories: 1 plan + 49 reads in flight: 0 of 50 took >= 1 s; max []
+baseline fleet 300 x 30 packages, 99 newer versions, 30 advisories: 1 plan + 49 reads in flight: 0 of 50 took >= 1 s; max []
+rows {'PASS': 2, 'FAIL': 0, 'NOTE': 0}
+conc baseline exit 0

@@ -1,0 +1,2 @@
+weighted fleet 300 x 30 packages, 99 newer versions, 30 advisories [closes], slots 5: 1 plan + 49 reads in flight: 50 of 50 took >= 1 s; max [('GET /summary', 44499), ('POST /plans', 44498), ('GET /exposures', 44498)]
+rows {'PASS': 0, 'FAIL': 1, 'NOTE': 0}

@@ -1,0 +1,30 @@
+images df-verify-stage-3:1bea43c df-verify-stage-2:aee8174 df-verify-stage-1:c53f4fc
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+healthy after 1.479530709 s
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+healthy after 1.211206521 s
+curl: (56) Recv failure: Connection reset by peer
+healthy after .252137916 s
+curl: (56) Recv failure: Connection reset by peer
+healthy after .261100204 s
+[PORT=18081 EXPOSURE_POLICY=baseline PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin NODE_VERSION=22.24.0 YARN_VERSION=1.22.22 NODE_ENV=production DATA_DIR=/data]
+selftest exit 0
+s1_ac compat exit 0
+s2_ac compat exit 0
+s3_ac exit 0
+s2_dash exit 0
+s3_load exit 0
+rows: {'PASS': 830, 'FAIL': 0, 'NOTE': 6}  time 25s  transport errors: 21
+rows: {'PASS': 569, 'FAIL': 0, 'NOTE': 2}  time 29s  transport errors: 12
+rows {'PASS': 33, 'FAIL': 0, 'NOTE': 0}
+rows: {'PASS': 499, 'FAIL': 0, 'NOTE': 0}  time 52s  transport errors: 9
+rows {'PASS': 30, 'FAIL': 0, 'NOTE': 0}  slow endpoints []  total 1288s

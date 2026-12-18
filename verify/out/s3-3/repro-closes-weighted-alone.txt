@@ -1,0 +1,13 @@
+weighted-alone fleet 300 deployments x 30 packages, 99 newer versions (3000 releases), 30 advisories, slots 5 [closes]: 201, 304 upgrades, 38132 ms
+weighted-alone fleet 300 deployments x 30 packages, 99 newer versions (3000 releases), 30 advisories, slots 4 [closes]: 201, 303 upgrades, 28521 ms
+weighted-alone fleet 300 deployments x 30 packages, 99 newer versions (3000 releases), 30 advisories, slots 2 [closes]: 201, 301 upgrades, 7128 ms
+weighted-alone fleet 30 deployments x 30 packages, 99 newer versions (3000 releases), 30 advisories, slots 5 [closes]: 201, 34 upgrades, 4173 ms
+weighted-alone fleet 30 deployments x 30 packages, 99 newer versions (3000 releases), 30 advisories, slots 4 [closes]: 201, 33 upgrades, 3267 ms
+weighted-alone fleet 30 deployments x 30 packages, 99 newer versions (3000 releases), 30 advisories, slots 2 [closes]: 201, 31 upgrades, 1181 ms
+weighted-alone fleet 300 deployments x 30 packages, 20 newer versions (630 releases), 30 advisories, slots 5 [closes]: 201, 603 upgrades, 1380 ms
+weighted-alone fleet 300 deployments x 30 packages, 20 newer versions (630 releases), 30 advisories, slots 4 [closes]: 201, 602 upgrades, 968 ms
+weighted-alone fleet 300 deployments x 30 packages, 20 newer versions (630 releases), 30 advisories, slots 2 [closes]: 201, 600 upgrades, 92 ms
+weighted-alone fleet 300 deployments x 30 packages, 99 newer versions (3000 releases), 5 advisories, slots 5 [closes]: 201, 0 upgrades, 38028 ms
+weighted-alone fleet 300 deployments x 30 packages, 99 newer versions (3000 releases), 5 advisories, slots 4 [closes]: 201, 0 upgrades, 34486 ms
+weighted-alone fleet 300 deployments x 30 packages, 99 newer versions (3000 releases), 5 advisories, slots 2 [closes]: 201, 0 upgrades, 14809 ms
+rows {'PASS': 32, 'FAIL': 10, 'NOTE': 0}
