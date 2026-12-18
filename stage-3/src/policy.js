@@ -205,6 +205,8 @@ class Planning {
     this.newerCache = new Map();
     this.valueCache = new Map();
     this.horizons = new Map();
+    // Requirement graphs for the rule-4 search, one per deployment, for this plan only.
+    this.graphs = new Map();
   }
 
   /** A per-deployment, per-package memo of `compute`. */
@@ -336,7 +338,9 @@ function baselinePlan(state, day, slots, cache) {
         key: exposure.key,
         targets: closers,
         newer: (key) => planning.newer(dep, key),
-        fits: (set) => plan.fits(dep, set),
+        graphs: planning.graphs,
+        cost: (key, release) => plan.itemCost(dep.packages.get(key).ecosystem, key, release),
+        budget: plan.slots - plan.used,
       });
       if (found.set) {
         plan.addSet(dep, found.set);
@@ -507,7 +511,8 @@ function collectCandidates(planning, slots) {
         key,
         targets: closersOfAny(planning, dep, unclosed),
         newer: (name) => planning.newer(dep, name),
-        fits: (set) => set.size <= slots,
+        graphs: planning.graphs,
+        budget: slots,
         rank: (name, release) => -planning.valueOf(dep, name, release),
         maxVisits: Math.min(CANDIDATE_SET_VISITS, budget),
       }, CANDIDATE_SET_SIZE);
@@ -759,7 +764,9 @@ function fillRuleFour(planning, plan) {
         key,
         targets: closers,
         newer: (key) => planning.newer(dep, key),
-        fits: (set) => plan.fits(dep, set),
+        graphs: planning.graphs,
+        cost: (key, release) => plan.itemCost(dep.packages.get(key).ecosystem, key, release),
+        budget: plan.slots - plan.used,
         rank: (key, release) => NEW_SLOT_RANK * plan.itemCost(dep.packages.get(key).ecosystem, key, release)
           - planning.valueOf(dep, key, release),
       });
