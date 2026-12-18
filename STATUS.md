@@ -1,7 +1,7 @@
 # STATUS.md
 Owner: Lead. Updated after every report.
 Started: 2026-12-16 22:38 UTC (stage 1 job); stage 2 job 2026-12-17 04:32 UTC; stage 3 job 2026-12-18 04:17 UTC   Deadline: none given
-Now: stage 3 attempt 2: Reviewer CHANGES (R2) at fce812f; waiting on Verifier; advance FIX notice sent 07:47.
+Now: stage 3 attempt 2 failed (R2, AC-3.16 second strike, AC-3.18); FIX 2 sent 09:28, waiting on Developer.
 
 ## Stages
 | Stage | State | Opened (UTC) | Passed (UTC) | Pass commit | Tag |
@@ -14,7 +14,7 @@ Now: stage 3 attempt 2: Reviewer CHANGES (R2) at fce812f; waiting on Verifier; a
 | AC | State | Commit | Evidence |
 |---|---|---|---|
 | AC-3.1 .. AC-3.15, 3.17 | pass | 3d91c03 | verify/VERIFY-3-1.md, review/REVIEW-3-1.md |
-| AC-3.16, AC-3.18 | checking (failed at 3d91c03: R1 rule-4 chain exponential; scan/export at 1 s edge) | fce812f | verify/VERIFY-3-1.md, review/REVIEW-3-1.md |
+| AC-3.16, AC-3.18 | fail x2 (3d91c03: R1 chain + scan/export edge; fce812f: R2 chain with many versions, plan 1,147 ms) | fce812f | verify/VERIFY-3-1.md, review/REVIEW-3-1.md |
 | Carried stage-1/2 ACs | pass | 3d91c03 | verify/VERIFY-3-1.md (s1 830, s2 569, dash 33) |
 | OBJ-3.1 | pass (seeds 1-3 x 3 profiles: mean 65.9, min 50.0, no WorldError) | 3d91c03 | verify/VERIFY-3-1.md |
 
@@ -28,15 +28,14 @@ Now: stage 3 attempt 2: Reviewer CHANGES (R2) at fce812f; waiting on Verifier; a
 | 2 | 1 | b4916ba | FAIL (AC-2.29 empty token shows no error; all else PASS; verify/VERIFY-2-1.md @ 881cac0) | CHANGES (R1 empty token; AC-2.29; review/REVIEW-2-1.md @ ded92e0) |
 | 2 | 2 | aee8174 | PASS (8/8+12/12 isolated; AC-2.29 fixed; verify/VERIFY-2-2.md @ 898a6b7) | OK (R1 fixed; review/REVIEW-2-2.md @ 394bb9e) |
 | 3 | 1 | 3d91c03 (d945085 + test only) | FAIL (AC-3.16: 1 of 3 full-volume runs, scan 1,568 ms, export 1,043 ms; all else PASS: isolated 8/8, 12/12, 6/6 claimed 3; OBJ mean 65.9 min 50.0; verify/VERIFY-3-1.md @ 2e22007) | CHANGES (R1 rule-4 search exponential on a 30-package requirement chain: N=18 5.2 s weighted, 26.5 s baseline; AC-3.16, AC-3.18; review/REVIEW-3-1.md @ 80cb850) |
-| 3 | 2 | fce812f | pending | CHANGES (R1 fixed; R2 narrowing starts at level 3, chain with V newer versions ~V^3 branches: 1 dep V=99 3.6-4.6 s, 300 deps V=10 ~22 s; AC-3.16, AC-3.18; review/REVIEW-3-2.md @ 092fc52) |
+| 3 | 2 | fce812f | FAIL (AC-3.16 chain with V newer versions: 1 dep V=99 2.7-3.3 s, 300 deps V=10 22-23 s; 1 full-volume plan 1,147 ms; AC-3.18 49-50/50 reads >1 s behind a chain plan; all else PASS, isolated 8/12/6 claimed 3, OBJ mean 65.9; verify/VERIFY-3-2.md @ b099da2) | CHANGES (R1 fixed; R2 narrowing starts at level 3, chain with V newer versions ~V^3 branches: 1 dep V=99 3.6-4.6 s, 300 deps V=10 ~22 s; AC-3.16, AC-3.18; review/REVIEW-3-2.md @ 092fc52) |
 
 ## Open orders
 | To | What | Commit | Sent (UTC) | Chased |
 |---|---|---|---|---|
-| Reviewer, Verifier | CHECK stage 3 attempt 2 | fce812f | 2026-12-18 07:31 | |
-| Developer | FIX stage 3 attempt 2 advance notice (R2); formal FIX after Verifier verdict | fce812f | 2026-12-18 07:47 | |
+| Developer | FIX stage 3 attempt 2 (R2 + full-volume plan headroom + AC-3.18) | fce812f | 2026-12-18 09:28 | |
 
-Closed stage 3 orders: FIX 1 (sent 07:03, READY 07:30 at fce812f: npm test 78/78, fast check claimed stage 3, full-volume load 30/30 max scan 646 ms, export 163 ms). CHECK 1 (sent 05:30, amended 05:31 to 3d91c03; REVIEW CHANGES 05:34, VERIFY FAIL 07:02). BUILD (sent 04:22, READY 05:29 at d945085: fast check 8/8, 12/12, 6/6, claimed stage 3; npm test 69/69). PREP Reviewer (sent 04:22, DONE 04:26 at ecd8f35 review/CHECKLIST-3.md; no AC objections; risk points forwarded to Developer as BUILD addendum). PREP Verifier (sent 04:22, DONE 05:17 at d5dbe4e; question on A24 answered by RULING 05:18, PLAN.md 0c82279).
+Closed stage 3 orders: CHECK 2 (sent 07:31; REVIEW CHANGES 07:46, VERIFY FAIL 09:27). FIX 1 (sent 07:03, READY 07:30 at fce812f: npm test 78/78, fast check claimed stage 3, full-volume load 30/30 max scan 646 ms, export 163 ms). CHECK 1 (sent 05:30, amended 05:31 to 3d91c03; REVIEW CHANGES 05:34, VERIFY FAIL 07:02). BUILD (sent 04:22, READY 05:29 at d945085: fast check 8/8, 12/12, 6/6, claimed stage 3; npm test 69/69). PREP Reviewer (sent 04:22, DONE 04:26 at ecd8f35 review/CHECKLIST-3.md; no AC objections; risk points forwarded to Developer as BUILD addendum). PREP Verifier (sent 04:22, DONE 05:17 at d5dbe4e; question on A24 answered by RULING 05:18, PLAN.md 0c82279).
 Closed earlier orders: stages 1 and 2, all answered within 20 min.
 
 ## Non-blocking review notes
