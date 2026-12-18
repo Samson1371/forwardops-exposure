@@ -1,15 +1,16 @@
-# Exposure service (stage 2)
+# Exposure service (stage 3)
 
 Node.js 22 HTTP service with no third-party dependencies. State lives in an append-only
 journal under `DATA_DIR`; every change is fsynced before its response is sent, and the
-journal is replayed at start-up.
+journal is replayed at start-up. Reads of the past (`as_of`) are rebuilt from the same
+journal, so they survive a restart too.
 
 ## Build and start
 
-From this folder (`stage-2/`):
+From this folder (`stage-3/`):
 
 ```sh
-docker build -t exposure-s2 . && docker run -d --name exposure-s2 -e PORT=8080 -p 8080:8080 exposure-s2
+docker build -t exposure-s3 . && docker run -d --name exposure-s3 -e PORT=8080 -p 8080:8080 exposure-s3
 ```
 
 The service answers `GET /health` with `200` once it is ready. State is kept in the
@@ -26,35 +27,49 @@ All settings have defaults; none is required.
 |---|---|---|
 | `PORT` | `8080` | HTTP port |
 | `DATA_DIR` | `/data` | Directory holding the journal |
-| `EXPOSURE_POLICY` | `weighted` | Plan policy: `weighted` (improved) or `baseline` (the stage-2 starting policy) |
+| `EXPOSURE_POLICY` | `weighted` | Plan policy: `weighted` (improved) or `baseline` (the stage-3 starting policy) |
 
-To run the stage-2 starting policy for comparison on port 8081:
+To run the stage-3 starting policy for comparison on port 8081:
 
 ```sh
-docker run -d --name exposure-s2-baseline -e PORT=8081 -e EXPOSURE_POLICY=baseline -p 8081:8081 exposure-s2
+docker run -d --name exposure-s3-baseline -e PORT=8081 -e EXPOSURE_POLICY=baseline -p 8081:8081 exposure-s3
 ```
 
-## Plan policy
+## Requirements and plans
 
-`weighted` considers every deployment and package it may upgrade on the plan day (in its
-windows, not frozen, with an open exposure that a newer, non-yanked release closes). For each,
-it values every distinct candidate version as the expected weight of the open exposures it
-closes minus the expected weight of advisories it would newly expose, summed over the days
-until the deployment can next be planned plus a 14-day look-ahead (the x5 past fix-by
-included; not-yet-exploited advisories count part of the x10 by their likelihood).
+A release may list `requires`; the release record always shows it (`[]` when none). Every
+exposure shows `via`, the top-level packages that bring its package in. Both policies keep
+every requirement on or of an upgraded package holding once a deployment's upgrades of the
+day are carried out together, and a plan leaves slots unused only when no set of upgrades
+of one deployment could join it and close an open exposure. That last check is an exact
+search: a broken requirement is mended by moving the required package into its range or the
+requiring package to a newer release, each package at most once.
 
-A slot is an upgrade of one package to one version: for `wren`, `heron` and `crane` it moves
-every deployment that gains from that version, for `plain` one deployment. The policy fills
-the slots with the most valuable such upgrades first, then lets other deployments join a
-version already on the plan for free when that helps them. While slots remain, every other
-deployment and package with a closable exposure is planned as well (rule 4), joining planned
-versions first. Upgrades name each version as it was released.
+`baseline` walks the open exposures by weight and adds the oldest closing version that the
+requirements allow, walking again while a walk adds something; when one adds nothing it adds
+the smallest set of upgrades that closes the first exposure it can, and walks again.
 
-## Stage-1 state
+`weighted` values every deployment's possible upgrades over the days until it can next be
+planned plus a 14-day look-ahead (closed exposures less newly exposed advisories, the x5
+past fix-by included, not-yet-exploited advisories weighted by likelihood). Candidates are
+single upgrades that the requirements allow on their own and, where those cannot close an
+exposure, the smallest set of upgrades of the deployment that can; a set shared by
+deployments running the same versions shares its slots. It takes the candidates worth the
+most per slot, lets deployments join versions already planned for free, and finally runs the
+exact search while slots remain.
 
-`POST /_test/import` also takes a document exported by the stage-1 service: every package in
-it is in `plain`, the quarter continues from the export, and a request completed before the
-export is repeated with exactly its stage-1 response.
+## Reading the past
+
+`GET /exposures`, `GET /summary` and `GET /deployments/{deployment_id}` accept `as_of=<day>`
+(0 to the highest accepted day) and answer as at the end of that day. After importing a
+stage-1 or stage-2 document, `as_of` starts at the highest day that document records.
+
+## Earlier-stage state
+
+`POST /_test/import` also takes a document exported by the stage-1 or stage-2 service:
+packages keep their ecosystem (stage-1 packages are in `plain`), releases require nothing,
+the quarter continues from the export, and a request completed before the export is
+repeated with exactly the response that service gave.
 
 ## Checks
 
