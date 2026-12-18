@@ -47,10 +47,12 @@ button:disabled { opacity: .55; cursor: progress; }
 .toolbar .field { flex: 0 1 240px; }
 .table-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius); }
 table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); }
+th { white-space: nowrap; }
+td { overflow-wrap: break-word; }
 th { background: #f0f3f8; font-size: .85rem; color: var(--muted); font-weight: 650; }
 tbody tr:last-child td { border-bottom: 0; }
-.badge { display: inline-block; padding: 1px 10px; border-radius: 999px; font-size: .85rem; font-weight: 650; }
+.badge { display: inline-block; white-space: nowrap; padding: 1px 10px; border-radius: 999px; font-size: .85rem; font-weight: 650; }
 .badge.exploited { color: var(--danger); background: var(--danger-bg); }
 .badge.overdue { color: var(--warn); background: var(--warn-bg); }
 .badge.open { color: var(--ok); background: var(--ok-bg); }
@@ -63,6 +65,13 @@ tbody tr:last-child td { border-bottom: 0; }
   .panel { padding: 14px; }
   form.access button { flex: 1 1 auto; }
   .tile dd { font-size: 1.35rem; }
+  /* On a phone each exposure is a card of labelled lines, so nothing scrolls sideways. */
+  .table-wrap { overflow-x: visible; border: 0; }
+  table, tbody, tr, td { display: block; width: 100%; }
+  thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  tbody tr { border: 1px solid var(--line); border-radius: var(--radius); margin-bottom: 10px; padding: 4px 0; }
+  td { display: flex; justify-content: space-between; gap: 12px; border-bottom: 0; padding: 5px 12px; white-space: normal; text-align: right; overflow-wrap: anywhere; }
+  td::before { content: attr(data-label); flex-shrink: 0; text-align: left; color: var(--muted); font-size: .85rem; font-weight: 650; }
 }
 `;
 
@@ -134,8 +143,9 @@ const SCRIPT = `
     return path;
   }
 
-  function cell(text, testId, className) {
+  function cell(label, text, testId, className) {
     var td = document.createElement('td');
+    td.setAttribute('data-label', label);
     if (testId) td.setAttribute('data-testid', testId);
     if (className) {
       var badge = document.createElement('span');
@@ -169,12 +179,12 @@ const SCRIPT = `
       var tr = document.createElement('tr');
       tr.setAttribute('data-testid', id);
       var state = stateOf(e);
-      tr.appendChild(cell(e.deployment_id));
-      tr.appendChild(cell(e.advisory_id));
-      tr.appendChild(cell(e.ecosystem + ' ' + e.package, id + '-package'));
-      tr.appendChild(cell(e.version, id + '-version'));
-      tr.appendChild(cell(String(e.fix_by), id + '-due'));
-      tr.appendChild(cell(state, id + '-state', state));
+      tr.appendChild(cell('Deployment', e.deployment_id));
+      tr.appendChild(cell('Advisory', e.advisory_id));
+      tr.appendChild(cell('Package', e.ecosystem + ' ' + e.package, id + '-package'));
+      tr.appendChild(cell('Version', e.version, id + '-version'));
+      tr.appendChild(cell('Fix by (day)', String(e.fix_by), id + '-due'));
+      tr.appendChild(cell('State', state, id + '-state', state));
       return tr;
     });
     rows.replaceChildren.apply(rows, made);
