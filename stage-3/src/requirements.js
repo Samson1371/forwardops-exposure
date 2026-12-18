@@ -83,7 +83,9 @@ function runningRelease(dep, key) {
  * Exact: a broken requirement is mended either by moving the required package into the
  * range or by moving the requiring package to any newer release, each package at most once
  * and never one already planned; every valid set is reachable that way. Sets grow one
- * upgrade at a time and `fits` must hold for each, so it has to be monotone (slots).
+ * upgrade at a time and `fits` must hold for each, so it has to be monotone (slots). A
+ * release with a requirement that no reachable version can meet is never part of a valid
+ * set, so it is not tried.
  *
  * @param options.dep the deployment (packages, incoming)
  * @param options.planned Map key -> release already planned for the deployment
@@ -93,7 +95,8 @@ function runningRelease(dep, key) {
  * @param options.rank (key, release) -> number; lower is tried first (optional)
  * @param options.maxSize largest set to consider (default: unlimited)
  * @param options.maxVisits sets to examine before giving up (default: unlimited)
- * @returns {set: Map|null, costLimited, sizeLimited, visitLimited}: why none was found
+ * @returns {set: Map|null, costLimited, sizeLimited, visitLimited}: why none was found, and
+ *   `visits`, the sets examined
  */
 function searchUpgradeSet(options) {
   const {
@@ -101,12 +104,22 @@ function searchUpgradeSet(options) {
   } = options;
   const seen = new Set();
   const outcome = {
-    set: null, costLimited: false, sizeLimited: false, visitLimited: false,
+    set: null, costLimited: false, sizeLimited: false, visitLimited: false, visits: 0,
   };
   const chosen = new Map();
   const order = (list) => (rank ? list.slice().sort((a, b) => rank(a[0], a[1]) - rank(b[0], b[1])) : list);
 
   const free = (name) => dep.packages.has(name) && !planned.has(name) && !chosen.has(name);
+  const satisfiable = new Map();
+  const canHold = (requirement) => {
+    let answer = satisfiable.get(requirement);
+    if (answer === undefined) {
+      answer = canEverHold(dep, planned, newer, requirement);
+      satisfiable.set(requirement, answer);
+    }
+    return answer;
+  };
+  const possible = (release) => release.requires.every(canHold);
 
   function visit() {
     const signature = setSignature(chosen);
@@ -134,11 +147,11 @@ function searchUpgradeSet(options) {
     const choices = [];
     if (free(problem.required)) {
       for (const release of newer(problem.required)) {
-        if (insideRange(release.parsed, problem.range)) choices.push([problem.required, release]);
+        if (insideRange(release.parsed, problem.range) && possible(release)) choices.push([problem.required, release]);
       }
     }
     if (free(problem.holder)) {
-      for (const release of newer(problem.holder)) choices.push([problem.holder, release]);
+      for (const release of newer(problem.holder)) if (possible(release)) choices.push([problem.holder, release]);
     }
     for (const [name, release] of order(choices)) {
       chosen.set(name, release);
@@ -150,25 +163,43 @@ function searchUpgradeSet(options) {
   }
 
   if (!dep.packages.has(key) || planned.has(key)) return outcome;
-  for (const [, release] of order(targets.map((release) => [key, release]))) {
+  for (const [, release] of order(targets.filter(possible).map((release) => [key, release]))) {
     chosen.set(key, release);
     const found = visit();
     chosen.delete(key);
     if (found || outcome.visitLimited) break;
   }
+  outcome.visits = seen.size;
   return outcome;
 }
 
 /**
+ * Whether a requirement can hold on the deployment in some set of upgrades: the package it
+ * names is planned inside the range, or runs (unplanned) at or can move to a version inside it.
+ */
+function canEverHold(dep, planned, newer, requirement) {
+  const fixed = planned.get(requirement.key);
+  if (fixed) return insideRange(fixed.parsed, requirement.parsed);
+  const running = dep.packages.get(requirement.key);
+  if (!running) return false;
+  if (insideRange(running.release.parsed, requirement.parsed)) return true;
+  return newer(requirement.key).some((release) => insideRange(release.parsed, requirement.parsed));
+}
+
+/**
  * The smallest such set (fewest upgrades), by searching with a growing size limit; `limit`
- * caps the size tried.
+ * caps the size tried and `options.maxVisits` the sets examined over all sizes.
  */
 function smallestUpgradeSet(options, limit = Infinity) {
+  let visits = 0;
   let last = null;
+  const maxVisits = options.maxVisits === undefined ? Infinity : options.maxVisits;
   for (let size = 1; size <= limit; size += 1) {
-    last = searchUpgradeSet({ ...options, maxSize: size });
-    if (last.set || last.visitLimited || !last.sizeLimited) return last;
+    last = searchUpgradeSet({ ...options, maxSize: size, maxVisits: maxVisits - visits });
+    visits += last.visits;
+    if (last.set || last.visitLimited || !last.sizeLimited) break;
   }
+  last.visits = visits;
   return last;
 }
 

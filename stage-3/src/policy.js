@@ -18,7 +18,10 @@ const PLANNABLE_SEARCH_DAYS = 60;
 // how many sets it examines to find one. Rule 4 is still met exactly by the final search,
 // which has no such limits.
 const CANDIDATE_SET_SIZE = 4;
-const CANDIDATE_SET_VISITS = 200;
+const CANDIDATE_SET_VISITS = 100;
+// Sets the weighted policy examines for candidates over a whole plan, so a plan stays within
+// its time limit however tangled the requirements are.
+const CANDIDATE_VISIT_BUDGET = 5000;
 // Ranks a slot already on the plan before any value difference when searching for a set.
 const NEW_SLOT_RANK = 1e15;
 
@@ -123,6 +126,12 @@ class PlanBuilder {
     this.plannedByKey = new Map();
     this.byDeployment = new Map();
     this.upgrades = [];
+  }
+
+  /** How many versions of `key` the plan moves deployments to. */
+  plannedVersions(key) {
+    const planned = this.plannedByKey.get(key);
+    return planned === undefined ? 0 : planned.size;
   }
 
   isPlanned(key, release) {
@@ -279,6 +288,7 @@ class Planning {
  * upgrades, and the walks start again. Stops when no listed exposure can be closed.
  */
 function baselinePlan(state, day, slots, cache) {
+  if (slots === 0) return [];
   const planning = new Planning(state, day, cache);
   const listed = [];
   for (const dep of eligibleDeployments(state, day)) {
@@ -294,17 +304,23 @@ function baselinePlan(state, day, slots, cache) {
   listed.sort(byWeight);
 
   const plan = new PlanBuilder(slots);
+  // A listed exposure that found no upgrade can only find one once its deployment has more
+  // upgrades planned or its package has more versions planned (slots used only grow).
+  const stamp = (dep, key) => `${plan.plannedFor(dep.deployment_id).size}:${plan.plannedVersions(key)}`;
   const walk = () => {
     let added = false;
-    for (const { dep, exposure, closers } of listed) {
-      if (plan.has(dep.deployment_id, exposure.key)) continue;
-      for (const release of closers) {
-        const set = new Map([[exposure.key, release]]);
-        if (plan.fits(dep, set) && plan.allows(dep, set)) {
-          plan.addSet(dep, set);
-          added = true;
-          break;
-        }
+    for (const item of listed) {
+      const { dep, exposure, closers } = item;
+      if (plan.has(dep.deployment_id, exposure.key) || item.failed === stamp(dep, exposure.key)) continue;
+      const release = closers.find((closer) => {
+        const set = new Map([[exposure.key, closer]]);
+        return plan.fits(dep, set) && plan.allows(dep, set);
+      });
+      if (release) {
+        plan.add(dep, exposure.key, release);
+        added = true;
+      } else {
+        item.failed = stamp(dep, exposure.key);
       }
     }
     return added;
@@ -432,46 +448,74 @@ function runningFingerprint(dep) {
   return [...dep.packages].map(([key, running]) => `${key}@${running.text}`).sort().join('\n');
 }
 
+/** The deployment's open exposures by package. */
+function exposuresByPackage(dep) {
+  const byPackage = new Map();
+  for (const exposure of dep.exposures.values()) {
+    if (!byPackage.has(exposure.key)) byPackage.set(exposure.key, []);
+    byPackage.get(exposure.key).push(exposure);
+  }
+  return byPackage;
+}
+
+/** Releases that close at least one of `exposures` (all of one package), oldest first. */
+function closersOfAny(planning, dep, exposures) {
+  const found = new Set();
+  for (const exposure of exposures) for (const release of planning.closers(dep, exposure)) found.add(release);
+  const { position } = planning.matrix(exposures[0].key);
+  return [...found].sort((a, b) => position.get(a) - position.get(b));
+}
+
 /**
  * Candidate upgrades for each deployment and package with an open exposure: its single
- * upgrades, and for an exposure no single upgrade can close, the smallest set of upgrades of
- * the deployment that closes it (the same set for deployments that run the same versions).
+ * upgrades, and when some exposure of the package no single upgrade can close, the smallest
+ * set of upgrades of the deployment that closes one (the same set for deployments that run
+ * the same versions). Sets are sought for the heaviest exposures first, within a budget.
  */
 function collectCandidates(planning, slots) {
   const candidates = [];
-  const sets = new Map();
+  const wanted = [];
   for (const dep of eligibleDeployments(planning.state, planning.day)) {
-    const byPackage = new Map();
-    for (const exposure of dep.exposures.values()) {
-      if (!byPackage.has(exposure.key)) byPackage.set(exposure.key, []);
-      byPackage.get(exposure.key).push(exposure);
-    }
-    let fingerprint = null;
-    for (const [key, exposures] of byPackage) {
+    for (const [key, exposures] of exposuresByPackage(dep)) {
       const options = singleOptions(planning, dep, key, exposures);
       if (options.length > 0) candidates.push({ dep, key, options });
       const { matrix } = planning.values(dep, key);
-      for (const exposure of exposures) {
+      const unclosed = exposures.filter((exposure) => {
         const column = matrix.covers[matrix.indexOf.get(exposure.advisory_id)];
-        if (options.some((option) => !column[option.index])) continue;
-        if (fingerprint === null) fingerprint = runningFingerprint(dep);
-        const id = `${fingerprint}\n#${key}\n#${exposure.advisory_id}`;
-        if (!sets.has(id)) {
-          sets.set(id, smallestUpgradeSet({
-            dep,
-            planned: NO_UPGRADES,
-            key,
-            targets: planning.closers(dep, exposure),
-            newer: (name) => planning.newer(dep, name),
-            fits: (set) => set.size <= slots,
-            rank: (name, release) => -planning.valueOf(dep, name, release),
-            maxVisits: CANDIDATE_SET_VISITS,
-          }, CANDIDATE_SET_SIZE).set);
-        }
-        const set = sets.get(id);
-        if (set) candidates.push({ dep, key, set });
-      }
+        return !options.some((option) => !column[option.index]);
+      });
+      if (unclosed.length === 0) continue;
+      const weight = unclosed.reduce((sum, e) => sum + planning.state.weight(dep, e, planning.day), 0);
+      wanted.push({
+        dep, key, unclosed, weight,
+      });
     }
+  }
+  wanted.sort((a, b) => (b.weight - a.weight) || compareStrings(a.dep.deployment_id, b.dep.deployment_id)
+    || compareStrings(a.key, b.key));
+  const sets = new Map();
+  const fingerprints = new Map();
+  let budget = CANDIDATE_VISIT_BUDGET;
+  for (const { dep, key, unclosed } of wanted) {
+    if (!fingerprints.has(dep)) fingerprints.set(dep, runningFingerprint(dep));
+    const id = `${fingerprints.get(dep)}\n#${key}`;
+    if (!sets.has(id)) {
+      if (budget <= 0) continue;
+      const found = smallestUpgradeSet({
+        dep,
+        planned: NO_UPGRADES,
+        key,
+        targets: closersOfAny(planning, dep, unclosed),
+        newer: (name) => planning.newer(dep, name),
+        fits: (set) => set.size <= slots,
+        rank: (name, release) => -planning.valueOf(dep, name, release),
+        maxVisits: Math.min(CANDIDATE_SET_VISITS, budget),
+      }, CANDIDATE_SET_SIZE);
+      budget -= found.visits;
+      sets.set(id, found.set);
+    }
+    const set = sets.get(id);
+    if (set) candidates.push({ dep, key, set });
   }
   return candidates;
 }
@@ -680,36 +724,39 @@ class GroupChooser {
 }
 
 /**
- * Rule 4, exactly: while slots remain, every open exposure that some set of upgrades of its
- * deployment could close, joining the plan under rule 3, gets the first such set found,
- * preferring upgrades already on the plan, then the most valuable. Repeats until a pass adds
- * nothing, since upgrades planned for one exposure can make another's set cost fewer slots.
+ * Rule 4, exactly: while slots remain, every deployment and package with an open exposure
+ * that some set of upgrades of the deployment could close, joining the plan under rule 3,
+ * gets the first such set found, preferring upgrades already on the plan, then the most
+ * valuable. Once a package is upgraded its other exposures on the deployment are settled.
+ * Repeats until a pass adds nothing, since upgrades planned for one package can make
+ * another's set cost fewer slots.
  */
 function fillRuleFour(planning, plan) {
   const listed = [];
   for (const dep of eligibleDeployments(planning.state, planning.day)) {
-    for (const exposure of dep.exposures.values()) {
-      const closers = planning.closers(dep, exposure);
-      if (closers.length > 0) {
-        listed.push({
-          weight: planning.state.weight(dep, exposure, planning.day), dep, exposure, closers,
-        });
-      }
+    for (const [key, exposures] of exposuresByPackage(dep)) {
+      const closers = closersOfAny(planning, dep, exposures);
+      if (closers.length === 0) continue;
+      const weight = exposures.reduce((sum, e) => sum + planning.state.weight(dep, e, planning.day), 0);
+      listed.push({
+        dep, key, closers, weight,
+      });
     }
   }
-  listed.sort(byWeight);
+  listed.sort((a, b) => (b.weight - a.weight) || compareStrings(a.dep.deployment_id, b.dep.deployment_id)
+    || compareStrings(a.key, b.key));
   const hopeless = new Set();
   let added = true;
   while (added) {
     added = false;
     for (const item of listed) {
       if (plan.used >= plan.slots) return;
-      const { dep, exposure, closers } = item;
-      if (hopeless.has(item) || plan.has(dep.deployment_id, exposure.key)) continue;
+      const { dep, key, closers } = item;
+      if (hopeless.has(item) || plan.has(dep.deployment_id, key)) continue;
       const found = searchUpgradeSet({
         dep,
         planned: plan.plannedFor(dep.deployment_id),
-        key: exposure.key,
+        key,
         targets: closers,
         newer: (key) => planning.newer(dep, key),
         fits: (set) => plan.fits(dep, set),
@@ -735,6 +782,8 @@ function fillRuleFour(planning, plan) {
  * that can be closed is planned too (rule 4), joining planned upgrades first.
  */
 function weightedPlan(state, day, slots, cache) {
+  // Every upgrade takes a slot until one is planned, so no slots means no upgrades (rule 3).
+  if (slots === 0) return [];
   const planning = new Planning(state, day, cache);
   const plan = new PlanBuilder(slots);
   const chooser = new GroupChooser(buildGroups(planning, collectCandidates(planning, slots)), plan);
