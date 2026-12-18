@@ -3,7 +3,7 @@
 const { compareStrings, firstIndexNewerThan, fixByOffset } = require('./state');
 const { compareVersions } = require('./versions');
 const {
-  Catalogue, allowedAlone, brokenRequirement, holdsAdding, searchUpgradeSet, smallestUpgradeSet,
+  Catalogue, allowedAlone, singleUpgrades, brokenRequirement, holdsAdding, searchUpgradeSet, smallestUpgradeSet,
   findUpgradeSet, fewestUpgradeSet, graphId, prepareGraph,
 } = require('./requirements');
 
@@ -344,13 +344,13 @@ class Planning {
     if (!shared.choices) {
       const matrix = this.matrix(key);
       const decided = new Set();
-      const newer = this.newer(dep, key);
-      const allowed = this.allowedTest(dep, key);
       shared.choices = [];
-      for (let n = newer.length - 1; n >= 0; n -= 1) {
-        const release = newer[n];
+      const allowed = singleUpgrades({
+        dep, newer: (name) => this.newer(dep, name), graphs: this.graphs, catalogue: this.catalogue,
+      }, key);
+      for (const release of allowed) {
         const index = matrix.position.get(release);
-        if (decided.has(matrix.segment[index]) || !allowed(release)) continue;
+        if (decided.has(matrix.segment[index])) continue;
         decided.add(matrix.segment[index]);
         shared.choices.push({ index, release });
       }

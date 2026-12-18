@@ -252,18 +252,19 @@ function searchUpgradeSet(options) {
   };
 
   function visit(values, name, release) {
-    // The key alone, at one of the targets, is a set no other branch reaches: no need to
-    // look it up or remember it.
-    const signature = chosen.size > 1 ? graph.choiceSignature(chosen) : null;
+    // The key alone, at one of the targets, is a set no other branch reaches, and a set is
+    // reached again only after some branch ended without one: until then nothing is looked
+    // up, and only the sets of branches that end without one are remembered.
+    const remembers = chosen.size > 1;
+    let signature = remembers && seen.size > 0 ? graph.choiceSignature(chosen) : null;
     if (signature !== null && seen.has(signature)) return seen.get(signature);
     if (visits >= maxVisits) {
       outcome.visitLimited = true;
       return VISIT_LIMITED;
     }
     visits += 1;
-    if (signature !== null) seen.set(signature, 0);
     const status = branch(values, name, release);
-    if (signature !== null) seen.set(signature, status);
+    if (remembers && !(status & FOUND)) seen.set(signature === null ? graph.choiceSignature(chosen) : signature, status);
     return status;
   }
 
@@ -502,7 +503,22 @@ function prepareGraph({
   // By the releases it runs only: what the deployment ran before may have a graph as well.
   const graph = sharedGraph(graphs, dep, newer, catalogue);
   graph.unplannedValues();
-  graph.names.forEach((name, p) => graph.aloneMask(p));
+  graph.names.forEach((name, p) => graph.singleUpgrades(p));
+}
+
+/**
+ * The releases `newer(key)` lists that rule 3 allows as single upgrades of the deployment,
+ * newest first, read from its requirement graph in `graphs` (see searchUpgradeSet).
+ */
+function singleUpgrades({
+  dep, newer, graphs = new Map(), catalogue = null,
+}, key) {
+  const graph = graphFor(graphs, dep, newer, catalogue);
+  if (!graph.index.has(key)) {
+    const allowed = allowedAlone({ dep, newer, graphs, catalogue }, key);
+    return newer(key).filter(allowed).reverse();
+  }
+  return graph.singleUpgrades(graph.index.get(key));
 }
 
 /** Planned releases and targets that are not running or newer, by package. */
@@ -732,6 +748,7 @@ class RequirementGraph {
     });
     this.tables = this.names.map(() => []);
     this.alone = new Array(this.names.length);
+    this.singles = new Array(this.names.length);
     this.initial = null;
     this.initialStart = null;
     // By catalogue id, the package's place here (or -1 when the deployment does not run it).
@@ -810,6 +827,20 @@ class RequirementGraph {
    * those requiring only packages the deployment runs and compatible with each one's running
    * release, one row of compatible releases per neighbour. Worked out once per package.
    */
+  /** The newer releases of package `p` that rule 3 allows as single upgrades, newest first. */
+  singleUpgrades(p) {
+    if (!this.singles[p]) {
+      const allowed = this.aloneMask(p);
+      const list = [];
+      for (let i = this.options[p].length - 1; i >= 1; i -= 1) {
+        const a = this.at[p][i];
+        if (a !== this.running[p] && has(allowed, a)) list.push(this.options[p][i]);
+      }
+      this.singles[p] = list;
+    }
+    return this.singles[p];
+  }
+
   aloneMask(p) {
     if (!this.alone[p]) {
       const { releases, words, linked } = this.packages[p];
@@ -1684,7 +1715,7 @@ function fewestUpgradeSet(options, limit = Infinity) {
 
 module.exports = {
   Catalogue,
-  allowedAlone, graphId, prepareGraph,
+  allowedAlone, singleUpgrades, graphId, prepareGraph,
   requirementGraph, brokenRequirement, holdsAdding, searchUpgradeSet, smallestUpgradeSet, compareStrings,
   findUpgradeSet, fewestUpgradeSet,
 };
