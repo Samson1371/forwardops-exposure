@@ -7,6 +7,9 @@ const { makePlanner } = require('./policy');
 const { warmUp } = require('./warmup');
 
 const MAX_BODY_BYTES = 64 * 1024 * 1024;
+// How long releases must stay the same before the planner readies work ahead: each new
+// release undoes what was readied, so while they keep arriving it would only slow them.
+const RELEASES_SETTLE_MS = 50;
 
 function sendJson(res, status, body) {
   if (body === null) {
@@ -66,6 +69,44 @@ function parseTarget(rawUrl) {
 }
 
 /**
+ * Readies, between requests, the work any plan of the app's state starts with (see
+ * Preparation in policy.js), a deployment per turn of the event loop, so a request that
+ * arrives meanwhile waits at most one deployment's work. Restarted after every change.
+ */
+function preparingAhead(app) {
+  let job = null;
+  let stepping = false;
+  let timer = null;
+  let stamp = null;
+  const step = () => {
+    stepping = job !== null && job.step();
+    if (stepping) setImmediate(step);
+    else job = null;
+  };
+  const start = () => {
+    timer = null;
+    if (!stepping && job) {
+      stepping = true;
+      setImmediate(step);
+    }
+  };
+  return {
+    changed() {
+      job = app.planner.prepare(app.state);
+      const now = `${app.state.allReleasesStamp()}`;
+      if (now !== stamp) {
+        stamp = now;
+        clearTimeout(timer);
+        timer = setTimeout(start, RELEASES_SETTLE_MS);
+        timer.unref();
+      } else if (!timer) {
+        start();
+      }
+    },
+  };
+}
+
+/**
  * Builds the service on `dataDir`, replaying its journal first so the state is complete
  * before the first request is answered.
  */
@@ -74,6 +115,8 @@ function createService({ dataDir, policy }) {
   const app = new App({ planner: makePlanner(policy), journal });
   app.load(journal.readAll());
   journal.open();
+  const ahead = preparingAhead(app);
+  ahead.changed();
 
   function answer(req, res, rawBody) {
     const target = parseTarget(req.url);
@@ -88,6 +131,7 @@ function createService({ dataDir, policy }) {
       headers: req.headers,
       rawBody,
     });
+    if (req.method !== 'GET') ahead.changed();
     journal.whenDurable(() => guarded(res, () => sendResult(res, result)));
   }
 

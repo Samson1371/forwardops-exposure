@@ -131,6 +131,17 @@ class State {
     this.releases.get(key).yanks += 1;
   }
 
+  /** Changes whenever any release is added or yanked (both only ever grow). */
+  allReleasesStamp() {
+    let count = 0;
+    let yanks = 0;
+    for (const entry of this.releases.values()) {
+      count += entry.list.length;
+      yanks += entry.yanks;
+    }
+    return `${count}:${yanks}`;
+  }
+
   /** Changes whenever a package's releases or yanks change; planners cache by it. */
   releaseStamp(key) {
     const entry = this.releases.get(key);

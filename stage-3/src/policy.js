@@ -3,7 +3,8 @@
 const { compareStrings, firstIndexNewerThan, fixByOffset } = require('./state');
 const { compareVersions } = require('./versions');
 const {
-  brokenRequirement, holdsAdding, searchUpgradeSet, smallestUpgradeSet,
+  Catalogue, allowedAlone, brokenRequirement, holdsAdding, searchUpgradeSet, smallestUpgradeSet,
+  findUpgradeSet, fewestUpgradeSet, graphId, prepareGraph,
 } = require('./requirements');
 
 const POLICIES = ['weighted', 'baseline'];
@@ -24,6 +25,16 @@ const CANDIDATE_SET_VISITS = 100;
 // Sets the weighted policy examines for candidates over a whole plan, so a plan stays within
 // its time limit however tangled the requirements are.
 const CANDIDATE_VISIT_BUDGET = 5000;
+// An exact set search first mends broken requirements (searchUpgradeSet), which usually settles
+// it, for up to this many branches: narrowing each only next to the package it holds, which is
+// cheap along the long paths of sets with many upgrades, then narrowing all the way, which
+// cuts more where sets are hard to find. Last it decides which packages stay (findUpgradeSet),
+// which keeps the work small when sets need many upgrades or slots are tight.
+const QUICK_NARROWINGS = 64;
+// Where a state's cache keeps what requirements allow between plans (see keptRequirements),
+// and the work readied ahead of plans (see Preparation).
+const KEPT_REQUIREMENTS = Symbol('kept requirements');
+const PREPARATION = Symbol('preparation');
 // Ranks a slot already on the plan before any value difference when searching for a set.
 const NEW_SLOT_RANK = 1e15;
 
@@ -141,6 +152,16 @@ class PlanBuilder {
     return planned !== undefined && planned.has(release);
   }
 
+  /**
+   * No more than the slots any upgrade of `key` to a release `allows` accepts would add: 0
+   * only when one of them shares a slot already on the plan.
+   */
+  leastCost(ecosystem, key, allows) {
+    if (!sharesSlots(ecosystem)) return 1;
+    for (const release of this.plannedByKey.get(key) || []) if (allows(release)) return 0;
+    return 1;
+  }
+
   /** Slots an upgrade of `key` to `release` would add: 0 or 1. */
   itemCost(ecosystem, key, release) {
     return sharesSlots(ecosystem) && this.isPlanned(key, release) ? 0 : 1;
@@ -202,6 +223,66 @@ class PlanBuilder {
   }
 }
 
+/**
+ * What every plan of a state works out first, whatever its day and slots, worked out ahead of
+ * it: each deployment's requirement graph, the graph's values with nothing planned, and the
+ * single upgrades its requirements allow. All of it depends only on the releases and what
+ * each deployment runs, and plans keep it while those stay the same (see Planning), so a plan
+ * made after answers the same, only sooner.
+ */
+class Preparation {
+  constructor(state, cache) {
+    this.state = state;
+    this.cache = cache;
+    this.stamp = null;
+    // What deployments ran when readied: a scan gives a deployment new packages.
+    this.ready = new WeakSet();
+  }
+
+  /** Readies one more deployment; false once every deployment is ready. */
+  step() {
+    const kept = keptRequirements(this.state, this.cache);
+    if (kept.stamp !== this.stamp) {
+      this.stamp = kept.stamp;
+      this.ready = new WeakSet();
+    }
+    for (const id of this.state.sortedDeploymentIds) {
+      const dep = this.state.deployments.get(id);
+      if (dep.packages.size === 0 || this.ready.has(dep.packages)) continue;
+      this.ready.add(dep.packages);
+      const newer = (key) => {
+        const { versions } = packageMatrix(this.state, key, this.cache);
+        return newerReleases(versions, firstIndexNewerThan(versions, dep.packages.get(key).parsed));
+      };
+      prepareGraph({
+        dep, newer, graphs: kept.graphs, catalogue: kept.catalogue,
+      });
+      return true;
+    }
+    return false;
+  }
+}
+
+/**
+ * What each release's requirements allow of other packages (the catalogue), and requirement
+ * graphs for the rule-4 search, one per set of running releases: both depend only on the
+ * releases and yanks, so they are kept in a state's cache while those stay the same.
+ */
+function keptRequirements(state, cache) {
+  const stamp = state.allReleasesStamp();
+  let kept = cache.get(KEPT_REQUIREMENTS);
+  if (kept === undefined || kept.stamp !== stamp) {
+    kept = { stamp, catalogue: new Catalogue((key) => packageMatrix(state, key, cache).versions), graphs: new Map() };
+    cache.set(KEPT_REQUIREMENTS, kept);
+  }
+  return kept;
+}
+
+/** The releases of `versions` (oldest first) from `start` on that are not yanked. */
+function newerReleases(versions, start) {
+  return versions.slice(start).filter((release) => !release.yanked);
+}
+
 /** What one plan computation reads repeatedly, worked out once. */
 class Planning {
   constructor(state, day, cache) {
@@ -213,8 +294,17 @@ class Planning {
     this.valueCache = new Map();
     this.sharedValues = new Map();
     this.horizons = new Map();
-    // Requirement graphs for the rule-4 search, one per deployment, for this plan only.
+    // The kept catalogue and graphs (see keptRequirements), the graphs only of releases some
+    // deployment still runs, each made ready for another plan.
+    const kept = keptRequirements(state, cache);
+    this.catalogue = kept.catalogue;
     this.graphs = new Map();
+    const running = new Set();
+    for (const dep of state.deployments.values()) if (dep.packages.size > 0) running.add(graphId(dep));
+    for (const [id, graph] of kept.graphs) {
+      if (typeof id === 'string' && running.has(id)) this.graphs.set(id, graph.forNextPlan());
+    }
+    kept.graphs = this.graphs;
     // Work that depends only on what a deployment runs, shared by every deployment running
     // the same releases (closers, and whether a single upgrade keeps requirements holding).
     this.fingerprints = new Map();
@@ -230,9 +320,18 @@ class Planning {
 
   /** Whether upgrading only `key` to `release` keeps every requirement holding (rule 3). */
   singleAllowed(dep, key, release) {
-    const { allowed } = this.sharedBy(dep, key);
-    if (!allowed.has(release)) allowed.set(release, brokenRequirement(dep, new Map([[key, release]])) === null);
-    return allowed.get(release);
+    return this.allowedTest(dep, key)(release);
+  }
+
+  /** singleAllowed for one deployment and package, as (release) -> boolean. */
+  allowedTest(dep, key) {
+    const shared = this.sharedBy(dep, key);
+    if (!shared.allowed) {
+      shared.allowed = allowedAlone({
+        dep, newer: (name) => this.newer(dep, name), graphs: this.graphs, catalogue: this.catalogue,
+      }, key);
+    }
+    return shared.allowed;
   }
 
   /**
@@ -245,11 +344,12 @@ class Planning {
       const matrix = this.matrix(key);
       const decided = new Set();
       const newer = this.newer(dep, key);
+      const allowed = this.allowedTest(dep, key);
       shared.choices = [];
       for (let n = newer.length - 1; n >= 0; n -= 1) {
         const release = newer[n];
         const index = matrix.position.get(release);
-        if (decided.has(matrix.segment[index]) || !this.singleAllowed(dep, key, release)) continue;
+        if (decided.has(matrix.segment[index]) || !allowed(release)) continue;
         decided.add(matrix.segment[index]);
         shared.choices.push({ index, release });
       }
@@ -266,7 +366,7 @@ class Planning {
       this.shared.set(id, byKey);
       this.shared.set(dep, byKey);
     }
-    if (!byKey.has(key)) byKey.set(key, { allowed: new Map(), choices: null });
+    if (!byKey.has(key)) byKey.set(key, { allowed: null, choices: null });
     return byKey.get(key);
   }
 
@@ -297,17 +397,21 @@ class Planning {
 
   /** Non-yanked releases of `key` newer than what the deployment runs, oldest first. */
   newer(dep, key) {
-    return Planning.remembered(this.newerCache, dep, key, () => this.matrix(key).versions
-      .slice(this.start(dep, key)).filter((release) => !release.yanked));
+    return Planning.remembered(this.newerCache, dep, key,
+      () => newerReleases(this.matrix(key).versions, this.start(dep, key)));
   }
 
   /** Releases that would close an open exposure: newer, not yanked, outside its ranges. */
   closers(dep, exposure) {
-    const id = `${exposure.key}\n${this.start(dep, exposure.key)}\n${exposure.advisory_id}`;
+    const start = this.start(dep, exposure.key);
+    const id = `${exposure.key}\n${start}\n${exposure.advisory_id}`;
     if (!this.closerCache.has(id)) {
-      const matrix = this.matrix(exposure.key);
-      const column = matrix.covers[matrix.indexOf.get(exposure.advisory_id)];
-      this.closerCache.set(id, this.newer(dep, exposure.key).filter((release) => !column[matrix.position.get(release)]));
+      // The newer releases, read by place in the matrix (see newer).
+      const { versions, covers, indexOf } = this.matrix(exposure.key);
+      const column = covers[indexOf.get(exposure.advisory_id)];
+      const found = [];
+      for (let i = start; i < versions.length; i += 1) if (!versions[i].yanked && !column[i]) found.push(versions[i]);
+      this.closerCache.set(id, found);
     }
     return this.closerCache.get(id);
   }
@@ -407,11 +511,17 @@ function baselinePlan(state, day, slots, cache) {
       // With nothing planned for the deployment yet, rule 3 for one upgrade depends only on
       // what it runs, which deployments running the same releases share.
       const alone = plan.plannedFor(dep.deployment_id).size === 0;
-      const release = closers.find((closer) => {
-        const set = new Map([[exposure.key, closer]]);
-        if (!plan.fits(dep, set)) return false;
-        return alone ? planning.singleAllowed(dep, exposure.key, closer) : plan.allows(dep, set);
-      });
+      const { ecosystem } = dep.packages.get(exposure.key);
+      const fits = (closer) => plan.used + plan.itemCost(ecosystem, exposure.key, closer) <= plan.slots;
+      let release;
+      if (alone) {
+        // A package with no newer release allowed on its own has none among the closers.
+        const allowed = planning.allowedTest(dep, exposure.key);
+        const any = planning.singleChoices(dep, exposure.key).length > 0;
+        release = any ? closers.find((closer) => fits(closer) && allowed(closer)) : undefined;
+      } else {
+        release = closers.find((closer) => fits(closer) && plan.allows(dep, new Map([[exposure.key, closer]])));
+      }
       if (release) {
         add(dep, exposure.key, release);
         added = true;
@@ -419,6 +529,16 @@ function baselinePlan(state, day, slots, cache) {
     }
     return added;
   };
+  // By deployment, then package.
+  const listedOf = new Map();
+  for (const { dep, exposure } of listed) {
+    if (!listedOf.has(dep)) listedOf.set(dep, new Map());
+    const byKey = listedOf.get(dep);
+    if (!byKey.has(exposure.key)) byKey.set(exposure.key, []);
+    byKey.get(exposure.key).push(exposure);
+  }
+  /** The releases closing any listed exposure of the item's deployment and package. */
+  const closersOfListed = (item) => closersOfAny(planning, item.dep, listedOf.get(item.dep).get(item.exposure.key));
   const hopeless = new Set();
   // A set that did not fit can only fit once its deployment has more upgrades planned or a
   // package it runs has more versions planned (a shared slot may then cost nothing); the
@@ -436,35 +556,62 @@ function baselinePlan(state, day, slots, cache) {
     };
     // The plan does not change during a pass until a set is added, so a search that found
     // nothing finds nothing again for a deployment running the same releases with the same
-    // upgrades planned, for the same package and closers.
-    const failures = new Map();
-    const failureOf = (dep, key, closers) => {
-      if (!failures.has(closers)) failures.set(closers, new Map());
-      const planned = [...plan.plannedFor(dep.deployment_id)]
-        .map(([name, release]) => `${name}@${release.text}`).sort();
-      // The running releases end at the blank line; the package and its planned upgrades follow.
-      return { byCase: failures.get(closers), id: [planning.fingerprint(dep), '', key, ...planned].join('\n') };
+    // upgrades planned, for the same package and some of the same closers: it looks through
+    // part of the same sets.
+    const failed = new Map();
+    const cases = new Map();
+    const caseOf = (dep, key) => {
+      if (!cases.has(dep)) cases.set(dep, new Map());
+      const byKey = cases.get(dep);
+      if (!byKey.has(key)) {
+        const planned = [...plan.plannedFor(dep.deployment_id)]
+          .map(([name, release]) => `${name}@${release.text}`).sort();
+        // The running releases end at the blank line; the package and its planned upgrades follow.
+        byKey.set(key, [planning.fingerprint(dep), '', key, ...planned].join('\n'));
+      }
+      return byKey.get(key);
     };
+    const failureFor = (id, closers) => (failed.get(id) || [])
+      .find((failure) => closers.every((closer) => failure.closers.has(closer)));
+    const fail = (id, closers, found) => {
+      if (!failed.has(id)) failed.set(id, []);
+      failed.get(id).push({ closers: new Set(closers), found });
+    };
+    // Before the first exposure of a case is searched, one search for any set closing any of
+    // its deployment's listed exposures of the package: when that finds none, none of them
+    // has one, and their searches are not needed.
+    const probed = new Set();
     for (const item of listed) {
       const { dep, exposure, closers } = item;
       if (hopeless.has(item) || plan.has(dep.deployment_id, exposure.key)) continue;
       if (item.tooBig !== undefined && item.tooBig === stampOf(dep)) continue;
-      const { byCase, id } = failureOf(dep, exposure.key, closers);
-      const found = byCase.get(id) || smallestUpgradeSet({
+      const id = caseOf(dep, exposure.key);
+      const search = () => ({
         dep,
         planned: plan.plannedFor(dep.deployment_id),
         key: exposure.key,
-        targets: closers,
         newer: (key) => planning.newer(dep, key),
         graphs: planning.graphs,
+        catalogue: planning.catalogue,
         cost: (key, release) => plan.itemCost(dep.packages.get(key).ecosystem, key, release),
+        leastCost: (key, allows) => plan.leastCost(dep.packages.get(key).ecosystem, key, allows),
         budget: plan.slots - plan.used,
       });
+      if (!probed.has(id)) {
+        probed.add(id);
+        const every = closersOfListed(item);
+        if (every.length > closers.length) {
+          const any = exactSet({ ...search(), targets: every });
+          if (!any.set) fail(id, every, any);
+        }
+      }
+      const known = failureFor(id, closers);
+      const found = known ? known.found : exactFewest({ ...search(), targets: closers });
       if (found.set) {
         for (const [key, release] of found.set) add(dep, key, release);
         return true;
       }
-      byCase.set(id, found);
+      if (!known) fail(id, closers, found);
       // More planned upgrades only add constraints; only freed slots can make a set fit.
       if (!found.costLimited) hopeless.add(item);
       else item.tooBig = stampOf(dep);
@@ -584,10 +731,12 @@ function closersOfAny(planning, dep, exposures) {
 }
 
 function unionOfClosers(planning, dep, exposures) {
-  const found = new Set();
-  for (const exposure of exposures) for (const release of planning.closers(dep, exposure)) found.add(release);
-  const { position } = planning.matrix(exposures[0].key);
-  return [...found].sort((a, b) => position.get(a) - position.get(b));
+  const matrix = planning.matrix(exposures[0].key);
+  const columns = exposures.map((exposure) => matrix.covers[matrix.indexOf.get(exposure.advisory_id)]);
+  return planning.newer(dep, exposures[0].key).filter((release) => {
+    const at = matrix.position.get(release);
+    return columns.some((column) => !column[at]);
+  });
 }
 
 /**
@@ -630,6 +779,7 @@ function collectCandidates(planning, slots) {
         targets: closersOfAny(planning, dep, unclosed),
         newer: (name) => planning.newer(dep, name),
         graphs: planning.graphs,
+        catalogue: planning.catalogue,
         budget: slots,
         rank: (name, release) => -planning.valueOf(dep, name, release),
         maxVisits: Math.min(CANDIDATE_SET_VISITS, budget),
@@ -879,14 +1029,16 @@ function fillRuleFour(planning, plan) {
       if (plan.used >= plan.slots) return;
       const { dep, key, closers } = item;
       if (hopeless.has(item) || plan.has(dep.deployment_id, key)) continue;
-      const found = searchUpgradeSet({
+      const found = exactSet({
         dep,
         planned: plan.plannedFor(dep.deployment_id),
         key,
         targets: closers,
         newer: (key) => planning.newer(dep, key),
         graphs: planning.graphs,
+        catalogue: planning.catalogue,
         cost: (key, release) => plan.itemCost(dep.packages.get(key).ecosystem, key, release),
+        leastCost: (key, allows) => plan.leastCost(dep.packages.get(key).ecosystem, key, allows),
         budget: plan.slots - plan.used,
         rank: rankFor(planning, plan, dep),
       });
@@ -898,6 +1050,20 @@ function fillRuleFour(planning, plan) {
       }
     }
   }
+}
+
+/** A set as searchUpgradeSet finds one, exactly: briefly that way (twice), then by findUpgradeSet. */
+function exactSet(options) {
+  const near = searchUpgradeSet({ ...options, narrowNear: true, maxNarrowings: QUICK_NARROWINGS });
+  if (!near.visitLimited) return near;
+  const quick = searchUpgradeSet({ ...options, maxNarrowings: QUICK_NARROWINGS });
+  return quick.visitLimited ? findUpgradeSet(options) : quick;
+}
+
+/** A set as smallestUpgradeSet finds one, exactly: briefly that way, then by fewestUpgradeSet. */
+function exactFewest(options) {
+  const quick = smallestUpgradeSet({ ...options, maxNarrowings: QUICK_NARROWINGS });
+  return quick.visitLimited ? fewestUpgradeSet(options) : quick;
 }
 
 /**
@@ -948,12 +1114,21 @@ function makePlanner(policyName) {
   }
   // One cache per State object, so a reset or import never sees another state's matrices.
   const caches = new WeakMap();
+  const cacheOf = (state) => {
+    if (!caches.has(state)) caches.set(state, new Map());
+    return caches.get(state);
+  };
   const plan = policyName === 'baseline' ? baselinePlan : weightedPlan;
   return {
     name: policyName,
     plan(state, day, slots) {
-      if (!caches.has(state)) caches.set(state, new Map());
-      return plan(state, day, slots, caches.get(state));
+      return plan(state, day, slots, cacheOf(state));
+    },
+    /** Work any plan of `state` starts with, to do ahead in steps (see Preparation). */
+    prepare(state) {
+      const cache = cacheOf(state);
+      if (!cache.has(PREPARATION)) cache.set(PREPARATION, new Preparation(state, cache));
+      return cache.get(PREPARATION);
     },
   };
 }
