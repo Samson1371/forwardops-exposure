@@ -1,10 +1,10 @@
 'use strict';
 
-const crypto = require('crypto');
 const { State, teamCaller, packageKey } = require('./state');
 const { isEcosystem } = require('./versions');
 const { DASHBOARD_HTML } = require('./dashboard');
 const v = require('./validate');
+const { ExportLedger, checksumOf } = require('./export-ledger');
 
 const EXPORT_FORMAT = 'exposure-export';
 // Mixed into the export checksum so that only documents this service wrote verify. Version 1
@@ -43,9 +43,6 @@ function callerKind(callerKey) {
   return callerKey.startsWith('team:') ? 'team' : callerKey;
 }
 
-function exportChecksum(version, entries) {
-  return crypto.createHash('sha256').update(EXPORT_DOMAINS[version] + v.canonical(entries)).digest('hex');
-}
 
 /**
  * A response as an earlier stage's service wrote it: the same record without the fields
@@ -545,12 +542,14 @@ class App {
     this.journal = journal;
     this.state = new State(null);
     this.entries = [];
+    this.ledger = new ExportLedger(EXPORT_DOMAINS[EXPORT_VERSION]);
   }
 
   /** Rebuilds state from journal entries (startup). Throws when an entry cannot be applied. */
   load(entries) {
     this.state = App.replay(entries, this.planner);
     this.entries = entries.slice();
+    this.ledger = new ExportLedger(EXPORT_DOMAINS[EXPORT_VERSION], entries);
   }
 
   static replay(entries, planner) {
@@ -678,6 +677,7 @@ class App {
 
   record(entry) {
     this.entries.push(entry);
+    this.ledger.add(entry);
     this.journal.append(entry);
   }
 
@@ -686,7 +686,7 @@ class App {
     if (req.method === 'GET' && path === 'health') return respond(200, { status: 'ok' });
     if (req.method === 'GET' && path === 'dashboard') return htmlResponse(DASHBOARD_HTML);
     if (req.method === 'POST' && path === '_test/reset') return this.reset(req.rawBody);
-    if (req.method === 'GET' && path === '_test/export') return respond(200, this.exportDocument());
+    if (req.method === 'GET' && path === '_test/export') return this.exportDocument();
     if (req.method === 'POST' && path === '_test/import') return this.importDocument(req.rawBody);
     return notFound('path');
   }
@@ -697,13 +697,11 @@ class App {
     return respond(204, null);
   }
 
+  /** The export document, written out as JSON.stringify would write it. */
   exportDocument() {
-    return {
-      format: EXPORT_FORMAT,
-      version: EXPORT_VERSION,
-      entries: this.entries,
-      checksum: exportChecksum(EXPORT_VERSION, this.entries),
-    };
+    const text = `{"format":${JSON.stringify(EXPORT_FORMAT)},"version":${EXPORT_VERSION},`
+      + `"entries":${this.ledger.entriesText()},"checksum":${JSON.stringify(this.ledger.checksum())}}`;
+    return { status: 200, body: text, contentType: 'application/json' };
   }
 
   importDocument(rawText) {
@@ -716,7 +714,7 @@ class App {
     v.expectObject(doc, 'document', ['format', 'version', 'entries', 'checksum']);
     if (doc.format !== EXPORT_FORMAT || !Object.prototype.hasOwnProperty.call(EXPORT_DOMAINS, doc.version)
         || !Array.isArray(doc.entries) || typeof doc.checksum !== 'string'
-        || doc.checksum !== exportChecksum(doc.version, doc.entries)) {
+        || doc.checksum !== checksumOf(EXPORT_DOMAINS[doc.version], doc.entries)) {
       v.fail('document was not produced by this service');
     }
     // An earlier stage's document holds requests its service completed: their repeats keep
@@ -740,6 +738,7 @@ class App {
     this.journal.rewrite(entries);
     this.state = state;
     this.entries = entries.slice();
+    this.ledger = new ExportLedger(EXPORT_DOMAINS[EXPORT_VERSION], entries);
   }
 }
 

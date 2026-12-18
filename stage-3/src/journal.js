@@ -8,16 +8,25 @@ const FILE_NAME = 'journal.ndjson';
 /**
  * Append-only journal of state changes, one JSON entry per line.
  *
- * Entries appended while the event loop handles a burst of requests are written and
- * fsynced together on the next turn (group commit). Callers hold every response until
- * `whenDurable` fires, so no response describes state that a crash could lose.
+ * Entries appended while the event loop handles a burst of requests are written together on
+ * the next turn and then fdatasynced in the background (group commit), so the event loop keeps
+ * serving requests while the disk syncs. Callers hold every response until `whenDurable`
+ * fires, so no response describes state that a crash could lose.
  */
 class Journal {
   constructor(dir) {
     this.dir = dir;
     this.file = path.join(dir, FILE_NAME);
     this.pending = [];
-    this.waiters = [];
+    // Waiters for: entries not yet written; entries written but not in a sync yet; the
+    // entries of the sync in progress.
+    this.waitingForWrite = [];
+    this.waitingForSync = [];
+    this.syncing = null;
+    this.unsynced = false;
+    // Bumped when the file is synced or replaced in one go, so a background sync that was
+    // still running then no longer releases anyone.
+    this.generation = 0;
     this.flushScheduled = false;
     fs.mkdirSync(dir, { recursive: true });
   }
@@ -51,24 +60,58 @@ class Journal {
 
   /** Calls `callback` once everything appended so far is on disk. */
   whenDurable(callback) {
-    if (this.pending.length === 0) callback();
-    else this.waiters.push(callback);
+    if (this.pending.length > 0) this.waitingForWrite.push(callback);
+    else if (this.unsynced) this.waitingForSync.push(callback);
+    else if (this.syncing) this.syncing.push(callback);
+    else callback();
   }
 
+  /** Writes what was appended and starts syncing it. */
   flush() {
     if (this.pending.length > 0) {
       fs.writeSync(this.fd, this.pending.join(''));
-      fs.fdatasyncSync(this.fd);
       this.pending = [];
+      this.waitingForSync.push(...this.waitingForWrite);
+      this.waitingForWrite = [];
+      this.unsynced = true;
     }
-    const waiters = this.waiters;
-    this.waiters = [];
-    for (const callback of waiters) callback();
+    this.startSync();
+  }
+
+  startSync() {
+    if (this.syncing || !this.unsynced) return;
+    const waiters = this.waitingForSync;
+    const { generation } = this;
+    this.waitingForSync = [];
+    this.unsynced = false;
+    this.syncing = waiters;
+    fs.fdatasync(this.fd, (err) => {
+      if (generation !== this.generation) return;
+      // A journal that cannot reach the disk must not acknowledge anything more.
+      if (err) throw err;
+      this.syncing = null;
+      for (const callback of waiters) callback();
+      this.startSync();
+    });
+  }
+
+  /** Writes and syncs everything now; returns the waiters this releases. */
+  drain() {
+    if (this.pending.length > 0) fs.writeSync(this.fd, this.pending.join(''));
+    fs.fdatasyncSync(this.fd);
+    const released = [...this.waitingForWrite, ...this.waitingForSync, ...(this.syncing || [])];
+    this.pending = [];
+    this.waitingForWrite = [];
+    this.waitingForSync = [];
+    this.syncing = null;
+    this.unsynced = false;
+    this.generation += 1;
+    return released;
   }
 
   /** Atomically replaces the journal with `entries` (reset and import). */
   rewrite(entries) {
-    this.flush();
+    const released = this.drain();
     const temp = `${this.file}.tmp`;
     const fd = fs.openSync(temp, 'w');
     fs.writeSync(fd, entries.map((entry) => `${JSON.stringify(entry)}\n`).join(''));
@@ -78,11 +121,13 @@ class Journal {
     fs.renameSync(temp, this.file);
     syncDirectory(this.dir);
     this.open();
+    for (const callback of released) callback();
   }
 
   close() {
-    this.flush();
+    const released = this.drain();
     fs.closeSync(this.fd);
+    for (const callback of released) callback();
   }
 }
 
