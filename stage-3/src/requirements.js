@@ -204,10 +204,11 @@ function searchUpgradeSet(options) {
   if (!context.failures) context.failures = new Map();
   const { failures } = context;
   let graph = graphFor(graphs, dep, newer, catalogue);
-  if (!graph.covers(planned, key, targets)) {
+  let node = graph.plannedNode(planned);
+  if (!graph.covers(planned, key, targets, node)) {
     graph = new RequirementGraph(dep, newer, unlisted(graph, planned, key, targets), catalogue);
+    node = graph.plannedNode(planned);
   }
-  const node = graph.plannedNode(planned);
   // Kept with the planned upgrades' node, as every search on top of them asks the same.
   if (node.holds === undefined) node.holds = brokenRequirement(dep, planned) === null;
   // The first target the slots allow, in order, is what the search tries first; if it holds
@@ -268,12 +269,8 @@ function searchUpgradeSet(options) {
 
   /** The first requirement the chosen upgrades break on top of `planned`, or null. */
   const brokenByChoice = () => {
-    // On top of planned upgrades that keep every requirement, one more upgrade can only
-    // break its own, which holdsAdding checks without going over the planned ones again.
-    if (chosen.size === 1 && node.holds) {
-      const [[name, release]] = chosen;
-      if (holdsAdding(dep, planned, name, release)) return null;
-    }
+    // On top of planned upgrades that keep every requirement, only those of and on the
+    // chosen ones can break.
     if (node.holds) return brokenAdding(dep, planned, chosen);
     const moved = new Map(planned);
     for (const [name, release] of chosen) moved.set(name, release);
@@ -763,8 +760,12 @@ class RequirementGraph {
   }
 
   /** Whether every release of `planned` and `releases` (of `name`) is among the options. */
-  covers(planned, name, releases) {
-    for (const [key, release] of planned) if (!this.lists(key, release)) return false;
+  covers(planned, name, releases, node = null) {
+    // The planned upgrades of a node (see plannedNode) are checked once.
+    if (!node || !node.listed) {
+      for (const [key, release] of planned) if (!this.lists(key, release)) return false;
+      if (node) node.listed = true;
+    }
     if (!this.index.has(name)) return false;
     // Lists of targets recur (closers are shared), so each is checked once.
     if (this.coveredLists.has(releases)) return true;
@@ -1317,7 +1318,7 @@ class RequirementGraph {
 function trieNode(parent, name, release) {
   return {
     parent, name, release, values: undefined, next: new Map(), targets: new Map(), holds: undefined, ruledOut: [],
-    forcedSlots: new Map(),
+    forcedSlots: new Map(), listed: false,
   };
 }
 
