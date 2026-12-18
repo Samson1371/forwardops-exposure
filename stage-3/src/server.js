@@ -159,6 +159,8 @@ function main() {
   const port = Number(process.env.PORT || 8080);
   const dataDir = process.env.DATA_DIR || '/data';
   const policy = process.env.EXPOSURE_POLICY || 'weighted';
+  // Practice runs on a throwaway world of its own, before the real journal is replayed, so
+  // nothing of it reaches the service's state or its planner's caches (kept per state).
   warmUp(policy);
   const { server, journal } = createService({ dataDir, policy });
   server.listen(port, '0.0.0.0', () => {
