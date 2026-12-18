@@ -1,7 +1,7 @@
 # STATUS.md
 Owner: Lead. Updated after every report.
 Started: 2026-12-16 22:38 UTC (stage 1 job); stage 2 job 2026-12-17 04:32 UTC; stage 3 job 2026-12-18 04:17 UTC   Deadline: none given
-Now: stage 3 attempt 3: Reviewer CHANGES (R3, third strike on AC-3.16); AC-3.16 re-planned into 3.16a/b/c (4549611), RULING sent 11:25; waiting on Verifier; Developer started on R3.
+Now: stage 3 attempt 3: Reviewer CHANGES (R3); Verifier interim FAIL (closing-chain fleet, slots 5: 38 s); Verifier finishing a shortened round; Developer working R3 + closing fleet in-process; fresh BUILD after Verifier verdict.
 
 ## Stages
 | Stage | State | Opened (UTC) | Passed (UTC) | Pass commit | Tag |
