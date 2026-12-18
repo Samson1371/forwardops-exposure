@@ -292,6 +292,7 @@ class Planning {
     this.newerCache = new Map();
     this.startCache = new Map();
     this.valueCache = new Map();
+    this.exposureGroups = new Map();
     this.sharedValues = new Map();
     this.horizons = new Map();
     // The kept catalogue and graphs (see keptRequirements), the graphs only of releases some
@@ -423,11 +424,19 @@ class Planning {
     return this.horizons.get(dep.deployment_id);
   }
 
+  /** The deployment's open exposures by package, worked out once a plan. */
+  exposuresByPackage(dep) {
+    let byPackage = this.exposureGroups.get(dep);
+    if (!byPackage) {
+      byPackage = exposuresByPackage(dep);
+      this.exposureGroups.set(dep, byPackage);
+    }
+    return byPackage;
+  }
+
   /** The deployment's open exposures of package `key`. */
   exposuresOf(dep, key) {
-    const found = [];
-    for (const exposure of dep.exposures.values()) if (exposure.key === key) found.push(exposure);
-    return found;
+    return this.exposuresByPackage(dep).get(key) || [];
   }
 
   /** {matrix, value, covering} of moving `key` on the deployment (see packageValues). */
@@ -749,7 +758,7 @@ function collectCandidates(planning, slots) {
   const candidates = [];
   const wanted = [];
   for (const dep of eligibleDeployments(planning.state, planning.day)) {
-    for (const [key, exposures] of exposuresByPackage(dep)) {
+    for (const [key, exposures] of planning.exposuresByPackage(dep)) {
       const options = singleOptions(planning, dep, key, exposures);
       if (options.length > 0) candidates.push({ dep, key, options });
       const { matrix } = planning.values(dep, key);
@@ -1010,7 +1019,7 @@ class GroupChooser {
 function fillRuleFour(planning, plan) {
   const listed = [];
   for (const dep of eligibleDeployments(planning.state, planning.day)) {
-    for (const [key, exposures] of exposuresByPackage(dep)) {
+    for (const [key, exposures] of planning.exposuresByPackage(dep)) {
       const closers = closersOfAny(planning, dep, exposures);
       if (closers.length === 0) continue;
       const weight = exposures.reduce((sum, e) => sum + planning.state.weight(dep, e, planning.day), 0);
@@ -1022,6 +1031,7 @@ function fillRuleFour(planning, plan) {
   listed.sort((a, b) => (b.weight - a.weight) || compareStrings(a.dep.deployment_id, b.dep.deployment_id)
     || compareStrings(a.key, b.key));
   const hopeless = new Set();
+  const guess = { found: true };
   let added = true;
   while (added) {
     added = false;
@@ -1041,7 +1051,7 @@ function fillRuleFour(planning, plan) {
         leastCost: (key, allows) => plan.leastCost(dep.packages.get(key).ecosystem, key, allows),
         budget: plan.slots - plan.used,
         rank: rankFor(planning, plan, dep),
-      });
+      }, guess);
       if (found.set) {
         plan.addSet(dep, found.set);
         added = true;
@@ -1052,8 +1062,27 @@ function fillRuleFour(planning, plan) {
   }
 }
 
-/** A set as searchUpgradeSet finds one, exactly: briefly that way (twice), then by findUpgradeSet. */
-function exactSet(options) {
+/**
+ * A set as searchUpgradeSet finds one, exactly: briefly that way (two or three times), then by
+ * findUpgradeSet. `guess.found`, kept by the caller from one search to the next, says whether
+ * the last found a set.
+ */
+function exactSet(options, guess = { found: false }) {
+  // After a set was found, the next is likely found too, and then narrowing all the way for
+  // the key (to set its targets aside) is wasted.
+  if (guess.found) {
+    const first = searchUpgradeSet({
+      ...options, narrowNear: true, nearFirst: true, maxNarrowings: QUICK_NARROWINGS,
+    });
+    guess.found = first.set !== null;
+    if (!first.visitLimited) return first;
+  }
+  const found = setFromScratch(options);
+  guess.found = found.set !== null;
+  return found;
+}
+
+function setFromScratch(options) {
   const near = searchUpgradeSet({ ...options, narrowNear: true, maxNarrowings: QUICK_NARROWINGS });
   if (!near.visitLimited) return near;
   const quick = searchUpgradeSet({ ...options, maxNarrowings: QUICK_NARROWINGS });

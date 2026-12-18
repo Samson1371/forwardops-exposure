@@ -338,7 +338,9 @@ test('searches sharing requirement graphs find a set exactly when one exists, wh
       };
       const affordable = everyValidSet(variant).filter((v) => v.cost <= budget);
       const narrowNear = (options) => searchUpgradeSet({ ...options, narrowNear: true });
-      const engine = [searchUpgradeSet, narrowNear, findUpgradeSet, fewestUpgradeSet][Math.floor(random() * 4)];
+      const nearFirst = (options) => searchUpgradeSet({ ...options, narrowNear: true, nearFirst: true });
+      const engines = [searchUpgradeSet, narrowNear, nearFirst, findUpgradeSet, fewestUpgradeSet];
+      const engine = engines[Math.floor(random() * engines.length)];
       const found = engine({
         dep, planned, key, targets, newer: c.newer, cost: c.cost, budget, graphs,
       });
@@ -358,8 +360,9 @@ test('searches sharing requirement graphs find a set exactly when one exists, wh
 
 /**
  * A floor on what each forced upgrade costs (leastCost) only cuts branches no set within the
- * budget completes, and narrowing only next to the package held (narrowNear) cuts fewer of
- * them, so either way the search finds the very set it finds without, in the same order.
+ * budget completes, and narrowing only next to the package held (narrowNear, and nearFirst for
+ * the key's own branches) cuts fewer of them, so either way the search finds the very set it
+ * finds without, in the same order.
  */
 test('a floor on the slots of forced upgrades, or narrowing less, leaves the set found unchanged', () => {
   let compared = 0;
@@ -385,10 +388,12 @@ test('a floor on the slots of forced upgrades, or narrowing less, leaves the set
     const plain = searchUpgradeSet(options);
     const floored = searchUpgradeSet({ ...options, leastCost });
     const near = searchUpgradeSet({ ...options, narrowNear: true });
+    const nearFirst = searchUpgradeSet({ ...options, narrowNear: true, nearFirst: true });
     const context = `seed ${seed}`;
     assert.deepEqual(floored.set && [...floored.set], plain.set && [...plain.set], context);
     // Narrowing less only leaves branches the search then finds without a set.
     assert.deepEqual(near.set && [...near.set], plain.set && [...plain.set], `${context}: narrowed near`);
+    assert.deepEqual(nearFirst.set && [...nearFirst.set], plain.set && [...plain.set], `${context}: the key's too`);
     if (floored.visits < plain.visits) cut += 1;
     compared += 1;
   }

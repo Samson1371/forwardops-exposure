@@ -72,6 +72,37 @@ function brokenRequirement(dep, moved) {
 }
 
 /**
+ * brokenRequirement(dep, planned and then `chosen`) when every requirement holds with
+ * `planned` alone and `chosen` moves none of its packages: the same first requirement, found
+ * checking only those that `chosen` can break, the ones of and on a chosen package.
+ */
+function brokenAdding(dep, planned, chosen) {
+  for (const [holder, release] of planned) {
+    for (const requirement of release.requires) {
+      const target = chosen.get(requirement.key);
+      if (target && !insideRange(target.parsed, requirement.parsed)) {
+        return { holder, required: requirement.key, range: requirement.parsed };
+      }
+    }
+  }
+  for (const [holder, release] of chosen) {
+    for (const requirement of release.requires) {
+      const target = chosen.get(requirement.key) || planned.get(requirement.key) || runningRelease(dep, requirement.key);
+      if (!target || !insideRange(target.parsed, requirement.parsed)) {
+        return { holder, required: requirement.key, range: requirement.parsed };
+      }
+    }
+  }
+  for (const [key, release] of chosen) {
+    for (const { holder, range } of dep.incoming.get(key) || []) {
+      if (chosen.has(holder) || planned.has(holder)) continue;
+      if (!insideRange(release.parsed, range)) return { holder, required: key, range };
+    }
+  }
+  return null;
+}
+
+/**
  * Whether every requirement still holds (rule 3) once `key` moves to `release` on top of
  * `planned` (key -> release), on which they all hold already: only those of and on `key` can
  * change, so only they are checked.
@@ -151,6 +182,8 @@ const VISIT_LIMITED = 8;
  * @param options.narrowEach whether every branch narrows (default true)
  * @param options.narrowNear whether a branch narrows only next to the package it holds (see
  *   fixNear) rather than all the way (default false)
+ * @param options.nearFirst whether, with narrowNear, the key's own branches do as well rather
+ *   than narrowing all the way, which can set a target aside for later searches (default false)
  * @returns {set: Map|null, costLimited, sizeLimited, visitLimited}: why none was found,
  *   `visits`, the sets examined, `narrowings`, the branches narrowed, and `atLeast`, no
  *   more upgrades than any set has
@@ -161,6 +194,7 @@ function searchUpgradeSet(options) {
     cost = () => 1, leastCost = options.cost ? () => 0 : () => 1,
     budget = Infinity, maxSize = Infinity, maxVisits = Infinity, maxNarrowings = Infinity,
     graphs = new Map(), catalogue = null, context = {}, narrowEach = true, narrowNear = false,
+    nearFirst = false,
   } = options;
   const outcome = {
     set: null, costLimited: false, sizeLimited: false, visitLimited: false, visits: 0, atLeast: 1, narrowings: 0,
@@ -239,6 +273,7 @@ function searchUpgradeSet(options) {
       const [[name, release]] = chosen;
       if (holdsAdding(dep, planned, name, release)) return null;
     }
+    if (node.holds) return brokenAdding(dep, planned, chosen);
     const moved = new Map(planned);
     for (const [name, release] of chosen) moved.set(name, release);
     return brokenRequirement(dep, moved);
@@ -262,7 +297,9 @@ function searchUpgradeSet(options) {
       return VISIT_LIMITED;
     }
     outcome.narrowings += 1;
-    const values = parent === base ? graph.valuesWithTarget(node, name, release) : graph[narrowNear ? 'fixNear' : 'fix'](parent, name, release);
+    const values = parent === base && !(narrowNear && nearFirst)
+      ? graph.valuesWithTarget(node, name, release)
+      : graph[narrowNear ? 'fixNear' : 'fix'](parent, name, release);
     if (!values) return 0;
     // Which branch this is, worked out only to look up or remember: along the path to a set
     // nothing is remembered yet, and most searches take no other.
