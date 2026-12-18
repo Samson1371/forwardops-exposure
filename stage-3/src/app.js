@@ -8,13 +8,21 @@ const v = require('./validate');
 
 const EXPORT_FORMAT = 'exposure-export';
 // Mixed into the export checksum so that only documents this service wrote verify. Version 1
-// documents come from the stage-1 service, whose packages are all in `plain`.
+// documents come from the stage-1 service, version 2 from the stage-2 service.
 const EXPORT_DOMAINS = {
   1: 'exposure-service/export/v1\n',
   2: 'exposure-service/export/v2\n',
+  3: 'exposure-service/export/v3\n',
 };
-const EXPORT_VERSION = 2;
+const EXPORT_VERSION = 3;
 const MAX_KEY_LENGTH = 200;
+const MAX_REQUIREMENTS = 10;
+// Fields each earlier stage's responses did not have; a repeat of a request that stage
+// completed answers without them (spec stage 2 and stage 3, "Upgrades").
+const ADDED_SINCE = {
+  1: new Set(['ecosystem', 'requires']),
+  2: new Set(['requires']),
+};
 
 function respond(status, body) {
   return { status, body };
@@ -40,17 +48,25 @@ function exportChecksum(version, entries) {
 }
 
 /**
- * A response as the stage-1 service wrote it: the same record without the `ecosystem` fields
- * stage 2 added (every stage-1 package is in `plain`, so nothing else differs).
+ * A response as an earlier stage's service wrote it: the same record without the fields
+ * later stages added. Every stage-1 package is in `plain` and no imported release requires
+ * anything, so nothing else differs.
  */
-function stageOneView(value) {
-  if (Array.isArray(value)) return value.map(stageOneView);
+function earlierStageView(value, removed) {
+  if (Array.isArray(value)) return value.map((inner) => earlierStageView(inner, removed));
   if (value === null || typeof value !== 'object') return value;
   const out = {};
   for (const [name, inner] of Object.entries(value)) {
-    if (name !== 'ecosystem') out[name] = stageOneView(inner);
+    if (!removed.has(name)) out[name] = earlierStageView(inner, removed);
   }
   return out;
+}
+
+/** The stage of the service that completed a journal entry's request. */
+function entryStage(entry) {
+  if (entry.s1 === true) return 1;
+  if (entry.s2 === true) return 2;
+  return 3;
 }
 
 const describePackage = (ecosystem, name) => (ecosystem === 'plain' ? name : `${ecosystem} ${name}`);
@@ -90,14 +106,41 @@ function validateReset(body) {
   return body;
 }
 
-/** A body naming one released version: a release or a yank. */
+/** A body naming one released version: a yank. */
 function validatePackageVersion(body) {
   v.expectObject(body, 'body', ['package', 'version', 'day'], ['ecosystem']);
+  return packageVersion(body);
+}
+
+function packageVersion(body) {
   const ecosystem = v.expectEcosystem(body.ecosystem);
   v.expectPackage(body.package);
   const parsed = v.expectVersion(body.version, ecosystem);
   v.expectDay(body.day);
   return { ...body, ecosystem, key: packageKey(ecosystem, body.package), parsed };
+}
+
+/** A release, with what it requires: other packages of its ecosystem, each at most once. */
+function validateRelease(body) {
+  v.expectObject(body, 'body', ['package', 'version', 'day'], ['ecosystem', 'requires']);
+  const release = packageVersion(body);
+  const named = new Set();
+  const given = body.requires === undefined ? [] : v.expectArray(body.requires, 'requires', 0, MAX_REQUIREMENTS);
+  const requires = given.map((requirement) => {
+    v.expectObject(requirement, 'requirement', ['package', 'range']);
+    v.expectPackage(requirement.package, 'requirement package');
+    if (requirement.package === body.package) v.fail('a release cannot require its own package');
+    if (named.has(requirement.package)) v.fail(`requirement on ${requirement.package} is listed twice`);
+    named.add(requirement.package);
+    const parsed = v.expectRange(requirement.range, release.ecosystem);
+    return {
+      package: requirement.package,
+      key: packageKey(release.ecosystem, requirement.package),
+      range: { introduced: requirement.range.introduced, fixed: requirement.range.fixed },
+      parsed,
+    };
+  });
+  return { ...release, requires };
 }
 
 function validateAdvisory(body) {
@@ -179,8 +222,10 @@ function validatePlan(body) {
 
 const UNAUTHENTICATED_ROOTS = new Set(['_test', 'health', 'dashboard']);
 
-function markStageOne(entry) {
-  return entry !== null && typeof entry === 'object' && entry.t === 'm' ? { ...entry, s1: true } : entry;
+/** Marks a request of an imported earlier-stage document with the stage that completed it. */
+function markStage(stage) {
+  const flag = `s${stage}`;
+  return (entry) => (entry !== null && typeof entry === 'object' && entry.t === 'm' ? { ...entry, [flag]: true } : entry);
 }
 
 /** A recorded upgrade in stage-2 form; a stage-1 upgrade's package is in `plain`. */
@@ -203,14 +248,21 @@ const MUTATIONS = [
   {
     path: ['releases'],
     roles: ['feed'],
-    validate: validatePackageVersion,
+    validate: validateRelease,
     apply(state, _params, body) {
       if (state.findRelease(body.key, body.parsed)) {
         return conflict('already_released', 'this package version is already released');
       }
-      state.addRelease(body.key, body.version, body.parsed);
+      state.addRelease(body.key, body.version, body.parsed,
+        body.requires.map((r) => ({ key: r.key, parsed: r.parsed })));
       return respond(201, {
-        release: { ecosystem: body.ecosystem, package: body.package, version: body.version, day: body.day },
+        release: {
+          ecosystem: body.ecosystem,
+          package: body.package,
+          version: body.version,
+          day: body.day,
+          requires: body.requires.map((r) => ({ package: r.package, range: r.range })),
+        },
       });
     },
   },
@@ -297,7 +349,7 @@ const MUTATIONS = [
     pathCheck: deploymentInPath,
     validate: validateChange,
     apply(state, params, body) {
-      const dep = state.applyChange(params.id, body);
+      const dep = state.applyChange(params.id, body, body.day);
       return respond(200, { deployment: state.deploymentView(dep) });
     },
   },
@@ -338,7 +390,25 @@ function visibleDeployment(state, callerKey, id) {
   return dep;
 }
 
-function parseExposureQuery(query) {
+/**
+ * The optional `as_of` day of a read (spec stage 3): an integer from the start of the
+ * service's history (0, or the highest day of an imported earlier-stage document) to the
+ * highest accepted day. Returns {asOf} with null when absent, or {error}.
+ */
+function parseAsOf(state, query) {
+  if (!query.has('as_of')) return { asOf: null };
+  const text = query.get('as_of');
+  const day = /^[0-9]{1,15}$/.test(text) ? Number(text) : NaN;
+  if (!(day >= state.historyFloor && day <= state.highestDay)) {
+    return {
+      error: errorResponse(422, 'validation_failed',
+        `as_of must be a day from ${state.historyFloor} to ${state.highestDay}`),
+    };
+  }
+  return { asOf: day };
+}
+
+function parseExposureQuery(state, query) {
   let limit = 100;
   if (query.has('limit')) {
     const text = query.get('limit');
@@ -355,6 +425,8 @@ function parseExposureQuery(query) {
     }
     after = { deploymentId: parts[0], advisoryId: parts[1] };
   }
+  const { asOf, error } = parseAsOf(state, query);
+  if (error) return { error };
   let ecosystem = null;
   if (query.has('ecosystem')) {
     ecosystem = query.get('ecosystem');
@@ -362,11 +434,13 @@ function parseExposureQuery(query) {
       return { error: errorResponse(422, 'validation_failed', 'ecosystem must be one of plain, wren, heron, crane') };
     }
   }
-  return { limit, after, ecosystem };
+  return {
+    limit, after, asOf, ecosystem,
+  };
 }
 
 function listExposures(state, callerKey, query) {
-  const parsed = parseExposureQuery(query);
+  const parsed = parseExposureQuery(state, query);
   if (parsed.error) return parsed.error;
   let deploymentIds = state.sortedDeploymentIds;
   if (query.has('deployment_id')) {
@@ -374,18 +448,21 @@ function listExposures(state, callerKey, query) {
     if (!dep) return notFound('deployment');
     deploymentIds = [dep.deployment_id];
   }
-  const { limit, after, ecosystem } = parsed;
+  const {
+    limit, after, asOf, ecosystem,
+  } = parsed;
   const page = [];
   let hasMore = false;
   for (const depId of deploymentIds) {
     if (after && depId < after.deploymentId) continue;
     const dep = state.deployments.get(depId);
-    if (!visibleDeployment(state, callerKey, depId) || dep.exposures.size === 0) continue;
-    for (const exposure of state.sortedExposures(dep)) {
+    if (!visibleDeployment(state, callerKey, depId)) continue;
+    if (asOf === null ? dep.exposures.size === 0 : dep.history.length === 0) continue;
+    for (const exposure of state.sortedExposures(dep, asOf)) {
       if (after && depId === after.deploymentId && exposure.advisory_id <= after.advisoryId) continue;
       if (ecosystem !== null && exposure.ecosystem !== ecosystem) continue;
       if (page.length === limit) { hasMore = true; break; }
-      page.push(state.exposureView(exposure));
+      page.push(state.exposureView(dep, exposure, asOf));
     }
     if (hasMore) break;
   }
@@ -397,9 +474,12 @@ const READS = [
   {
     path: ['deployments', ':id'],
     roles: ['team', 'ops'],
-    run(state, callerKey, params) {
+    run(state, callerKey, params, query) {
       const dep = visibleDeployment(state, callerKey, params.id);
-      return dep ? respond(200, { deployment: state.deploymentView(dep) }) : notFound('deployment');
+      if (!dep) return notFound('deployment');
+      const { asOf, error } = parseAsOf(state, query);
+      if (error) return error;
+      return respond(200, { deployment: state.deploymentView(dep, asOf) });
     },
   },
   {
@@ -418,7 +498,10 @@ const READS = [
   {
     path: ['summary'],
     roles: ['ops'],
-    run: (state) => respond(200, state.summary()),
+    run(state, _callerKey, _params, query) {
+      const { asOf, error } = parseAsOf(state, query);
+      return error || respond(200, state.summary(asOf));
+    },
   },
 ];
 
@@ -487,7 +570,7 @@ class App {
           body: found.route.validate(entry.b),
           key: entry.k,
           recordedUpgrades: entry.u,
-          stageOne: entry.s1 === true,
+          stage: entryStage(entry),
         });
       } else {
         throw new Error('journal entry has unknown type');
@@ -499,11 +582,12 @@ class App {
   /**
    * Everything after the body check: repeated key, stale_time, then the state the request
    * needs (§4). Returns the response and, when the request leaves a record, its journal entry.
-   * A request the stage-1 service completed (`stageOne`) keeps its stage-1 response for repeats.
+   * A request an earlier stage's service completed (`stage` 1 or 2) keeps that stage's
+   * response for repeats.
    */
   static runMutation(state, planner, request) {
     const {
-      callerKey, route, params, path, rawBody, body, key, recordedUpgrades, stageOne,
+      callerKey, route, params, path, rawBody, body, key, recordedUpgrades, stage,
     } = request;
     if (!state.idempotency.has(callerKey)) state.idempotency.set(callerKey, new Map());
     const keys = state.idempotency.get(callerKey);
@@ -521,11 +605,15 @@ class App {
       response = route.apply(state, params, body, context);
       if (response.status < 300) state.highestDay = Math.max(state.highestDay, body.day);
     }
-    const remembered = stageOne ? stageOneView(response.body) : response.body;
+    const remembered = stage < 3 ? earlierStageView(response.body, ADDED_SINCE[stage]) : response.body;
     keys.set(key, { path, canon, status: response.status, body: remembered });
     const entry = { t: 'm', c: callerKey, p: path, k: key, b: rawBody };
     if (context.upgrades) entry.u = context.upgrades;
-    if (stageOne) entry.s1 = true;
+    if (stage < 3) {
+      entry[`s${stage}`] = true;
+      // Reads of the past start where the earlier stage's record ends.
+      state.historyFloor = state.highestDay;
+    }
     return { response, entry };
   }
 
@@ -574,7 +662,7 @@ class App {
       v.fail('Idempotency-Key header must be 1 to 200 characters');
     }
     const { response, entry } = App.runMutation(this.state, this.planner, {
-      callerKey, route, params, path, rawBody, body, key, recordedUpgrades: null, stageOne: false,
+      callerKey, route, params, path, rawBody, body, key, recordedUpgrades: null, stage: 3,
     });
     if (entry) this.record(entry);
     return response;
@@ -631,9 +719,9 @@ class App {
         || doc.checksum !== exportChecksum(doc.version, doc.entries)) {
       v.fail('document was not produced by this service');
     }
-    // A stage-1 document's requests were completed by the stage-1 service: their repeats
-    // keep its responses (spec stage 2, "Upgrades").
-    const entries = doc.version === 1 ? doc.entries.map(markStageOne) : doc.entries;
+    // An earlier stage's document holds requests its service completed: their repeats keep
+    // its responses (spec stage 2 and stage 3, "Upgrades").
+    const entries = doc.version < EXPORT_VERSION ? doc.entries.map(markStage(doc.version)) : doc.entries;
     let state;
     try {
       state = App.replay(entries, this.planner);

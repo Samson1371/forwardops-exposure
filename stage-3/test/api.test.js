@@ -75,7 +75,7 @@ test('releases, versions and duplicates (AC-1.14, AC-1.24)', async () => {
   try {
     const ok = await svc.post('/releases', T.feed, { package: 'libz', version: '1.10.0', day: 0 });
     assert.equal(ok.status, 201);
-    assert.deepEqual(ok.body, { release: { ecosystem: 'plain', package: 'libz', version: '1.10.0', day: 0 } });
+    assert.deepEqual(ok.body, { release: { ecosystem: 'plain', package: 'libz', version: '1.10.0', day: 0, requires: [] } });
     assertError(await svc.post('/releases', T.feed, { package: 'libz', version: '1.10.0', day: 1 }), 409, 'already_released');
     for (const version of ['1.0', '01.0.0', '1.0.0.0', 'v1.0.0', ' 1.0.0', '1.0.0-rc', '1234567890.0.0', '-1.0.0', 100]) {
       assertError(await svc.post('/releases', T.feed, { package: 'libz', version, day: 1 }), 422, 'validation_failed');

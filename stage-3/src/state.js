@@ -1,6 +1,9 @@
 'use strict';
 
 const { compareVersions, insideAnyRange } = require('./versions');
+const { requirementGraph } = require('./requirements');
+
+const NO_PACKAGES = new Map();
 
 /** Days from opening to fix-by, by advisory severity (spec §9). */
 function fixByOffset(severity) {
@@ -28,6 +31,8 @@ class State {
   /** @param reset a validated reset body, or null for the state before any reset */
   constructor(reset) {
     this.highestDay = 0;
+    // Reads of the past start here: the highest day of an imported earlier-stage document.
+    this.historyFloor = 0;
     this.teams = new Set();
     this.tokenOwner = new Map();
     this.currentToken = new Map();
@@ -57,10 +62,16 @@ class State {
         team_id: d.team_id,
         criticality: d.criticality,
         windows: d.windows.slice(),
-        packages: new Map(),
+        packages: NO_PACKAGES,
+        incoming: new Map(),
+        via: new Map(),
         last_scan_day: null,
         exposures: new Map(),
         freezes: [],
+        // What the deployment was at the end of each day, for reads of the past.
+        settings: [{ day: 0, criticality: d.criticality, windows: d.windows.slice() }],
+        scans: [],
+        history: [],
       });
     }
     this.sortedDeploymentIds = [...this.deployments.keys()].sort(compareStrings);
@@ -94,20 +105,23 @@ class State {
     return undefined;
   }
 
-  /** Released versions of a package, oldest first, as {text, parsed, yanked}. */
+  /** Released versions of a package, oldest first, as {text, parsed, yanked, requires}. */
   releasedVersions(key) {
     const entry = this.releases.get(key);
     return entry ? entry.list : [];
   }
 
-  addRelease(key, versionText, parsed) {
+  /** @param requires [{key, parsed}]: the packages the release requires and their ranges */
+  addRelease(key, versionText, parsed, requires) {
     let entry = this.releases.get(key);
     if (!entry) {
       entry = { list: [], yanks: 0 };
       this.releases.set(key, entry);
     }
     const at = firstIndexNewerThan(entry.list, parsed);
-    const release = { text: versionText, parsed, yanked: false };
+    const release = {
+      text: versionText, parsed, yanked: false, requires,
+    };
     entry.list.splice(at, 0, release);
     return release;
   }
@@ -143,7 +157,9 @@ class State {
       const dep = this.deployments.get(depId);
       const running = dep.packages.get(key);
       if (insideAnyRange(running.parsed, record.parsedRanges)) {
-        dep.exposures.set(record.advisory_id, openExposure(dep, record, running.text, day));
+        const exposure = openExposure(dep, record, running.text, day);
+        dep.exposures.set(record.advisory_id, exposure);
+        dep.history.push(exposure);
       }
     }
     return record;
@@ -168,12 +184,20 @@ class State {
     for (const entry of packages) {
       const key = packageKey(entry.ecosystem, entry.package);
       dep.packages.set(key, {
-        ecosystem: entry.ecosystem, package: entry.package, text: entry.version, parsed: entry.parsed,
+        ecosystem: entry.ecosystem,
+        package: entry.package,
+        text: entry.version,
+        parsed: entry.parsed,
+        release: this.findRelease(key, entry.parsed),
       });
       if (!this.deploymentsByPackage.has(key)) this.deploymentsByPackage.set(key, new Set());
       this.deploymentsByPackage.get(key).add(depId);
     }
+    const graph = requirementGraph(dep.packages);
+    dep.incoming = graph.incoming;
+    dep.via = graph.via;
     dep.last_scan_day = day;
+    recordForDay(dep.scans, { day, packages: dep.packages, via: dep.via });
     const exposures = new Map();
     for (const [key, running] of dep.packages) {
       for (const advisory of this.advisoriesFor(key)) {
@@ -183,18 +207,24 @@ class State {
           continuing.version = running.text;
           exposures.set(advisory.advisory_id, continuing);
         } else {
-          exposures.set(advisory.advisory_id, openExposure(dep, advisory, running.text, day));
+          const exposure = openExposure(dep, advisory, running.text, day);
+          exposures.set(advisory.advisory_id, exposure);
+          dep.history.push(exposure);
         }
       }
+    }
+    for (const [advisoryId, exposure] of dep.exposures) {
+      if (!exposures.has(advisoryId)) exposure.closed_day = day;
     }
     dep.exposures = exposures;
     return dep;
   }
 
-  applyChange(depId, change) {
+  applyChange(depId, change, day) {
     const dep = this.deployments.get(depId);
     if (change.criticality !== undefined) dep.criticality = change.criticality;
     if (change.windows !== undefined) dep.windows = change.windows.slice();
+    recordForDay(dep.settings, { day, criticality: dep.criticality, windows: dep.windows.slice() });
     return dep;
   }
 
@@ -207,10 +237,10 @@ class State {
     return inWindows(dep.windows, day) && !dep.freezes.some((f) => f.from <= day && day <= f.until);
   }
 
-  /** Weight of an open exposure on day `day` with the deployment's current values (§11). */
-  weight(dep, exposure, day) {
+  /** Weight of an open exposure on day `day` (§11), by default with today's criticality. */
+  weight(dep, exposure, day, criticality = dep.criticality) {
     const advisory = this.advisories.get(exposure.advisory_id);
-    let weight = dep.criticality * advisory.severity;
+    let weight = criticality * advisory.severity;
     if (advisory.exploited_day !== null && advisory.exploited_day <= day) weight *= 10;
     if (day > exposure.fix_by) weight *= 5;
     return weight;
@@ -218,17 +248,26 @@ class State {
 
   // --- views --------------------------------------------------------------------------
 
-  deploymentView(dep) {
-    const running = [...dep.packages.values()].sort(
+  /** The deployment as it stands, or as it stood at the end of day `asOf` when given. */
+  deploymentView(dep, asOf = null) {
+    const settings = asOf === null ? dep : recordOn(dep.settings, asOf);
+    const scan = asOf === null ? null : recordOn(dep.scans, asOf);
+    let packages = dep.packages;
+    let lastScanDay = dep.last_scan_day;
+    if (asOf !== null) {
+      packages = scan ? scan.packages : NO_PACKAGES;
+      lastScanDay = scan ? scan.day : null;
+    }
+    const running = [...packages.values()].sort(
       (a, b) => compareStrings(a.ecosystem, b.ecosystem) || compareStrings(a.package, b.package),
     );
     return {
       deployment_id: dep.deployment_id,
       team_id: dep.team_id,
-      criticality: dep.criticality,
-      windows: dep.windows.slice(),
+      criticality: settings.criticality,
+      windows: settings.windows.slice(),
       packages: running.map((p) => ({ ecosystem: p.ecosystem, package: p.package, version: p.text })),
-      last_scan_day: dep.last_scan_day,
+      last_scan_day: lastScanDay,
     };
   }
 
@@ -245,42 +284,89 @@ class State {
     };
   }
 
-  exposureView(exposure) {
+  /**
+   * An exposure as it stands, or as it stood at the end of day `asOf`: its version and `via`
+   * are those of the deployment's latest scan up to that day.
+   */
+  exposureView(dep, exposure, asOf = null) {
     const advisory = this.advisories.get(exposure.advisory_id);
+    const day = asOf === null ? this.highestDay : asOf;
+    let { version } = exposure;
+    let via = dep.via.get(exposure.key) || [];
+    if (asOf !== null) {
+      const scan = recordOn(dep.scans, asOf);
+      const running = scan && scan.packages.get(exposure.key);
+      if (running) {
+        version = running.text;
+        via = scan.via.get(exposure.key) || [];
+      }
+    }
     return {
       deployment_id: exposure.deployment_id,
       advisory_id: exposure.advisory_id,
       ecosystem: exposure.ecosystem,
       package: exposure.package,
-      version: exposure.version,
+      version,
+      via: via.slice(),
       opened_day: exposure.opened_day,
       fix_by: exposure.fix_by,
-      exploited: advisory.exploited_day !== null,
-      overdue: this.highestDay > exposure.fix_by,
+      exploited: advisory.exploited_day !== null && advisory.exploited_day <= day,
+      overdue: day > exposure.fix_by,
     };
   }
 
-  /** Open exposures of a deployment, sorted by advisory id. */
-  sortedExposures(dep) {
-    return [...dep.exposures.values()].sort((a, b) => compareStrings(a.advisory_id, b.advisory_id));
+  /**
+   * Exposures of a deployment sorted by advisory id: those open now, or those open at the
+   * end of day `asOf` (opened by then and not closed by then).
+   */
+  sortedExposures(dep, asOf = null) {
+    const open = asOf === null
+      ? [...dep.exposures.values()]
+      : dep.history.filter((e) => e.opened_day <= asOf && (e.closed_day === null || e.closed_day > asOf));
+    return open.sort((a, b) => compareStrings(a.advisory_id, b.advisory_id));
   }
 
-  summary() {
-    const day = this.highestDay;
+  /** The summary of §11, now or as of the end of day `asOf` with that day's weights. */
+  summary(asOf = null) {
+    const day = asOf === null ? this.highestDay : asOf;
     let open = 0;
     let overdue = 0;
     let exploitedOpen = 0;
     let risk = 0;
     for (const dep of this.deployments.values()) {
-      for (const exposure of dep.exposures.values()) {
+      const criticality = asOf === null ? dep.criticality : recordOn(dep.settings, asOf).criticality;
+      for (const exposure of this.sortedExposures(dep, asOf)) {
+        const exploitedDay = this.advisories.get(exposure.advisory_id).exploited_day;
         open += 1;
         if (day > exposure.fix_by) overdue += 1;
-        if (this.advisories.get(exposure.advisory_id).exploited_day !== null) exploitedOpen += 1;
-        risk += this.weight(dep, exposure, day);
+        if (exploitedDay !== null && exploitedDay <= day) exploitedOpen += 1;
+        risk += this.weight(dep, exposure, day, criticality);
       }
     }
     return { day, open_exposures: open, overdue, exploited_open: exploitedOpen, risk };
   }
+}
+
+/**
+ * Appends a day's record to a list kept in day order; a later record of the same day
+ * replaces it, since reads of the past see the end of each day.
+ */
+function recordForDay(list, record) {
+  const last = list[list.length - 1];
+  if (last && last.day === record.day) list[list.length - 1] = record;
+  else list.push(record);
+}
+
+/** The last record of a day-ordered list on or before `day`, or null. */
+function recordOn(list, day) {
+  let lo = 0;
+  let hi = list.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (list[mid].day <= day) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo > 0 ? list[lo - 1] : null;
 }
 
 function openExposure(dep, advisory, versionText, day) {
@@ -293,6 +379,7 @@ function openExposure(dep, advisory, versionText, day) {
     version: versionText,
     opened_day: day,
     fix_by: day + fixByOffset(advisory.severity),
+    closed_day: null,
   };
 }
 

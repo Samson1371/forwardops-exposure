@@ -2,6 +2,7 @@
 
 const { compareStrings, firstIndexNewerThan, fixByOffset } = require('./state');
 const { compareVersions } = require('./versions');
+const { brokenRequirement, searchUpgradeSet, smallestUpgradeSet } = require('./requirements');
 
 const POLICIES = ['weighted', 'baseline'];
 
@@ -13,6 +14,13 @@ const LOOKAHEAD_DAYS = 14;
 const UNEXPLOITED_LIKELIHOOD_WEIGHT = 3;
 // How far ahead to look for a deployment's next plannable day (windows and freezes).
 const PLANNABLE_SEARCH_DAYS = 60;
+// Largest set of upgrades of one deployment the weighted policy weighs as a candidate. Rule 4
+// is still met exactly by the final search, which has no such limit.
+const CANDIDATE_SET_SIZE = 4;
+// Ranks a slot already on the plan before any value difference when searching for a set.
+const NEW_SLOT_RANK = 1e15;
+
+const NO_UPGRADES = new Map();
 
 // --- which versions each advisory covers ----------------------------------------------------
 
@@ -76,7 +84,10 @@ function packageMatrix(state, key, cache) {
   const segment = new Uint32Array(versions.length);
   for (let i = 1; i < versions.length; i += 1) segment[i] = segment[i - 1] + changes[i];
   const indexOf = new Map(advisories.map((a, i) => [a.advisory_id, i]));
-  const matrix = { stamp, versions, advisories, intervals, covers, segment, indexOf };
+  const position = new Map(versions.map((release, i) => [release, i]));
+  const matrix = {
+    stamp, versions, advisories, intervals, covers, segment, indexOf, position,
+  };
   cache.set(key, matrix);
   return matrix;
 }
@@ -92,96 +103,225 @@ function sharesSlots(ecosystem) {
   return ecosystem !== 'plain';
 }
 
-/** Keeps a plan's upgrades and the slots they take (spec stage 2, "Plans"). */
+/** Ranks open exposures for the starting policy: highest weight, then deployment, advisory. */
+function byWeight(a, b) {
+  return (b.weight - a.weight)
+    || compareStrings(a.dep.deployment_id, b.dep.deployment_id)
+    || compareStrings(a.exposure.advisory_id, b.exposure.advisory_id);
+}
+
+/**
+ * Keeps a plan's upgrades, the slots they take (spec stage 2, "Plans") and each
+ * deployment's planned upgrades, which rule 3 checks together (spec stage 3).
+ */
 class PlanBuilder {
   constructor(slots) {
     this.slots = slots;
     this.used = 0;
-    this.groupsByKey = new Map();
-    this.pairs = new Set();
+    this.plannedByKey = new Map();
+    this.byDeployment = new Map();
     this.upgrades = [];
   }
 
-  /** Version indexes of package `key` already on the plan. */
-  plannedIndexes(key) {
-    return this.groupsByKey.get(key) || new Set();
+  isPlanned(key, release) {
+    const planned = this.plannedByKey.get(key);
+    return planned !== undefined && planned.has(release);
   }
 
-  /** Slots that upgrading package `key` to version index `index` would add: 0 or 1. */
-  cost(ecosystem, key, index) {
-    return sharesSlots(ecosystem) && this.plannedIndexes(key).has(index) ? 0 : 1;
+  /** Slots an upgrade of `key` to `release` would add: 0 or 1. */
+  itemCost(ecosystem, key, release) {
+    return sharesSlots(ecosystem) && this.isPlanned(key, release) ? 0 : 1;
+  }
+
+  /** Slots a set of upgrades (key -> release) of one deployment would add. */
+  setCost(dep, set) {
+    let cost = 0;
+    for (const [key, release] of set) cost += this.itemCost(dep.packages.get(key).ecosystem, key, release);
+    return cost;
+  }
+
+  fits(dep, set) {
+    return this.used + this.setCost(dep, set) <= this.slots;
+  }
+
+  /** The upgrades already planned for a deployment, key -> release. */
+  plannedFor(depId) {
+    return this.byDeployment.get(depId) || NO_UPGRADES;
   }
 
   has(depId, key) {
-    return this.pairs.has(`${depId}\u0000${key}`);
+    return this.plannedFor(depId).has(key);
   }
 
-  add(dep, running, key, index, versionText) {
-    this.used += this.cost(running.ecosystem, key, index);
-    if (!this.groupsByKey.has(key)) this.groupsByKey.set(key, new Set());
-    this.groupsByKey.get(key).add(index);
-    this.pairs.add(`${dep.deployment_id}\u0000${key}`);
+  /**
+   * Whether rule 3 lets `set` join the deployment's planned upgrades: no package upgraded
+   * twice, and every requirement on or of a moved package holding. Slots are checked apart.
+   */
+  allows(dep, set) {
+    const planned = this.plannedFor(dep.deployment_id);
+    for (const key of set.keys()) if (planned.has(key)) return false;
+    const moved = new Map(planned);
+    for (const [key, release] of set) moved.set(key, release);
+    return brokenRequirement(dep, moved) === null;
+  }
+
+  addSet(dep, set) {
+    for (const [key, release] of set) this.add(dep, key, release);
+  }
+
+  add(dep, key, release) {
+    const running = dep.packages.get(key);
+    this.used += this.itemCost(running.ecosystem, key, release);
+    if (!this.plannedByKey.has(key)) this.plannedByKey.set(key, new Set());
+    this.plannedByKey.get(key).add(release);
+    if (!this.byDeployment.has(dep.deployment_id)) this.byDeployment.set(dep.deployment_id, new Map());
+    this.byDeployment.get(dep.deployment_id).set(key, release);
     this.upgrades.push({
       deployment_id: dep.deployment_id,
       ecosystem: running.ecosystem,
       package: running.package,
-      version: versionText,
+      version: release.text,
     });
+  }
+}
+
+/** What one plan computation reads repeatedly, worked out once. */
+class Planning {
+  constructor(state, day, cache) {
+    this.state = state;
+    this.day = day;
+    this.cache = cache;
+    this.newerCache = new Map();
+    this.valueCache = new Map();
+    this.horizons = new Map();
+  }
+
+  matrix(key) {
+    return packageMatrix(this.state, key, this.cache);
+  }
+
+  /** Index of the first release of `key` newer than what the deployment runs. */
+  start(dep, key) {
+    return firstIndexNewerThan(this.matrix(key).versions, dep.packages.get(key).parsed);
+  }
+
+  /** Non-yanked releases of `key` newer than what the deployment runs, oldest first. */
+  newer(dep, key) {
+    const id = `${dep.deployment_id}\u0000${key}`;
+    if (!this.newerCache.has(id)) {
+      const { versions } = this.matrix(key);
+      this.newerCache.set(id, versions.slice(this.start(dep, key)).filter((release) => !release.yanked));
+    }
+    return this.newerCache.get(id);
+  }
+
+  /** Releases that would close an open exposure: newer, not yanked, outside its ranges. */
+  closers(dep, exposure) {
+    const matrix = this.matrix(exposure.key);
+    const column = matrix.covers[matrix.indexOf.get(exposure.advisory_id)];
+    return this.newer(dep, exposure.key).filter((release) => !column[matrix.position.get(release)]);
+  }
+
+  horizon(dep) {
+    if (!this.horizons.has(dep.deployment_id)) {
+      this.horizons.set(dep.deployment_id, daysToNextPlannable(this.state, dep, this.day) + LOOKAHEAD_DAYS);
+    }
+    return this.horizons.get(dep.deployment_id);
+  }
+
+  /** The deployment's open exposures of package `key`. */
+  exposuresOf(dep, key) {
+    const found = [];
+    for (const exposure of dep.exposures.values()) if (exposure.key === key) found.push(exposure);
+    return found;
+  }
+
+  /** {matrix, value, covering} of moving `key` on the deployment (see packageValues). */
+  values(dep, key) {
+    const id = `${dep.deployment_id}\u0000${key}`;
+    if (!this.valueCache.has(id)) {
+      this.valueCache.set(id, packageValues(this, dep, key, this.exposuresOf(dep, key)));
+    }
+    return this.valueCache.get(id);
+  }
+
+  /** Value of moving `key` to `release` on the deployment. */
+  valueOf(dep, key, release) {
+    const { matrix, value } = this.values(dep, key);
+    return value[matrix.position.get(release)];
+  }
+
+  /** Value of a set of upgrades of one deployment: the sum over the packages it moves. */
+  setValue(dep, set) {
+    let total = 0;
+    for (const [key, release] of set) total += this.valueOf(dep, key, release);
+    return total;
   }
 }
 
 // --- the starting policy ------------------------------------------------------------------
 
-/** The oldest release at or after `start` that `column` does not cover and is not yanked. */
-function firstCloser(matrix, column, start) {
-  for (let i = start; i < matrix.versions.length; i += 1) {
-    if (!column[i] && !matrix.versions[i].yanked) return i;
-  }
-  return -1;
-}
-
 /**
- * The oldest closing version that keeps the plan within its slots: the oldest closer while a
- * slot is free, otherwise the oldest closer already on the plan (it costs no slot).
- */
-function baselineTarget(plan, running, key, matrix, column, start) {
-  if (plan.used < plan.slots) return firstCloser(matrix, column, start);
-  if (!sharesSlots(running.ecosystem)) return -1;
-  let best = -1;
-  for (const index of plan.plannedIndexes(key)) {
-    if (index >= start && !column[index] && (best === -1 || index < best)) best = index;
-  }
-  return best;
-}
-
-/**
- * The starting policy of stage 2: open exposures ranked by weight; each moves its deployment
- * and package to the oldest closing version that keeps the plan within `slots`, or is passed
- * over. Yanked releases and frozen deployments are never planned.
+ * The starting policy of stage 3: open exposures ranked by weight; a walk moves each
+ * deployment and package to the oldest closing version that rule 3 lets join the plan. A walk
+ * that adds an upgrade is followed by another; when one adds nothing, the first listed
+ * exposure that a set of upgrades of its deployment can close gets such a set with the fewest
+ * upgrades, and the walks start again. Stops when no listed exposure can be closed.
  */
 function baselinePlan(state, day, slots, cache) {
+  const planning = new Planning(state, day, cache);
   const listed = [];
   for (const dep of eligibleDeployments(state, day)) {
     for (const exposure of dep.exposures.values()) {
-      const matrix = packageMatrix(state, exposure.key, cache);
-      const column = matrix.covers[matrix.indexOf.get(exposure.advisory_id)];
-      const running = dep.packages.get(exposure.key);
-      const start = firstIndexNewerThan(matrix.versions, running.parsed);
-      if (firstCloser(matrix, column, start) !== -1) {
-        listed.push({ weight: state.weight(dep, exposure, day), dep, exposure, running, matrix, column, start });
+      const closers = planning.closers(dep, exposure);
+      if (closers.length > 0) {
+        listed.push({
+          weight: state.weight(dep, exposure, day), dep, exposure, closers,
+        });
       }
     }
   }
-  listed.sort((a, b) => (b.weight - a.weight)
-    || compareStrings(a.dep.deployment_id, b.dep.deployment_id)
-    || compareStrings(a.exposure.advisory_id, b.exposure.advisory_id));
+  listed.sort(byWeight);
 
   const plan = new PlanBuilder(slots);
-  for (const { dep, exposure, running, matrix, column, start } of listed) {
-    if (plan.has(dep.deployment_id, exposure.key)) continue;
-    const index = baselineTarget(plan, running, exposure.key, matrix, column, start);
-    if (index !== -1) plan.add(dep, running, exposure.key, index, matrix.versions[index].text);
-  }
+  const walk = () => {
+    let added = false;
+    for (const { dep, exposure, closers } of listed) {
+      if (plan.has(dep.deployment_id, exposure.key)) continue;
+      for (const release of closers) {
+        const set = new Map([[exposure.key, release]]);
+        if (plan.fits(dep, set) && plan.allows(dep, set)) {
+          plan.addSet(dep, set);
+          added = true;
+          break;
+        }
+      }
+    }
+    return added;
+  };
+  const hopeless = new Set();
+  const addSmallestSet = () => {
+    for (const item of listed) {
+      const { dep, exposure, closers } = item;
+      if (hopeless.has(item) || plan.has(dep.deployment_id, exposure.key)) continue;
+      const found = smallestUpgradeSet({
+        dep,
+        planned: plan.plannedFor(dep.deployment_id),
+        key: exposure.key,
+        targets: closers,
+        newer: (key) => planning.newer(dep, key),
+        fits: (set) => plan.fits(dep, set),
+      });
+      if (found.set) {
+        plan.addSet(dep, found.set);
+        return true;
+      }
+      // More planned upgrades only add constraints; only freed slots can make a set fit.
+      if (!found.costLimited) hopeless.add(item);
+    }
+    return false;
+  };
+  while (walk() || addSmallestSet());
   return plan.upgrades;
 }
 
@@ -214,16 +354,15 @@ function delayCost(criticality, advisory, fixBy, day, horizon) {
 }
 
 /**
- * The upgrades open to one deployment and package: for each set of versions that cover the
- * same advisories, its newest non-yanked release, valued as the expected weight of the open
- * exposures it closes less that of the advisories it would newly expose. Only versions that
- * close an open exposure count. Values come from per-interval differences, so the work is
- * linear in the releases plus the advisories' intervals.
+ * The value of moving one deployment's package `key` to each of its releases: the expected
+ * weight of the open exposures it closes less that of the advisories it would newly expose,
+ * with how many open exposures each release leaves covered. Values come from per-interval
+ * differences, so the work is linear in the releases plus the advisories' intervals.
  */
-function upgradeOptions(state, dep, key, exposures, day, horizon, cache) {
-  const matrix = packageMatrix(state, key, cache);
-  const running = dep.packages.get(key);
-  const start = firstIndexNewerThan(matrix.versions, running.parsed);
+function packageValues(planning, dep, key, exposures) {
+  const { day } = planning;
+  const horizon = planning.horizon(dep);
+  const matrix = planning.matrix(key);
   const n = matrix.versions.length;
   const delta = new Float64Array(n + 1);
   const openCovering = new Int32Array(n + 1);
@@ -254,86 +393,130 @@ function upgradeOptions(state, dep, key, exposures, day, horizon, cache) {
     value[i] = runningValue;
     covering[i] = runningCovering;
   }
-
-  const options = [];
-  let lastSegment = -1;
-  // Newest first: within a segment every version has the same effect, so keep the newest.
-  for (let i = n - 1; i >= start; i -= 1) {
-    if (matrix.versions[i].yanked || matrix.segment[i] === lastSegment) continue;
-    lastSegment = matrix.segment[i];
-    if (covering[i] < exposures.length) options.push({ index: i, value: value[i] });
-  }
-  return { matrix, running, options };
+  return { matrix, value, covering };
 }
 
-/** Every deployment and package a plan for `day` may upgrade to close an open exposure. */
-function collectPairs(state, day, cache) {
-  const pairs = [];
-  for (const dep of eligibleDeployments(state, day)) {
-    const horizon = daysToNextPlannable(state, dep, day) + LOOKAHEAD_DAYS;
+/**
+ * Single upgrades open to one deployment and package that rule 3 allows on their own: for
+ * each set of versions that cover the same advisories, its newest such release. Only
+ * versions that close an open exposure count.
+ */
+function singleOptions(planning, dep, key, exposures) {
+  const { matrix, value, covering } = planning.values(dep, key);
+  const options = [];
+  const decided = new Set();
+  const newer = planning.newer(dep, key);
+  for (let n = newer.length - 1; n >= 0; n -= 1) {
+    const release = newer[n];
+    const i = matrix.position.get(release);
+    if (decided.has(matrix.segment[i])) continue;
+    if (brokenRequirement(dep, new Map([[key, release]])) !== null) continue;
+    decided.add(matrix.segment[i]);
+    if (covering[i] < exposures.length) options.push({ index: i, release, value: value[i] });
+  }
+  return options;
+}
+
+/** Text that is the same for deployments running the same versions of the same packages. */
+function runningFingerprint(dep) {
+  return [...dep.packages].map(([key, running]) => `${key}@${running.text}`).sort().join('\n');
+}
+
+/**
+ * Candidate upgrades for each deployment and package with an open exposure: its single
+ * upgrades, and for an exposure no single upgrade can close, the smallest set of upgrades of
+ * the deployment that closes it (the same set for deployments that run the same versions).
+ */
+function collectCandidates(planning, slots) {
+  const candidates = [];
+  const sets = new Map();
+  for (const dep of eligibleDeployments(planning.state, planning.day)) {
     const byPackage = new Map();
     for (const exposure of dep.exposures.values()) {
       if (!byPackage.has(exposure.key)) byPackage.set(exposure.key, []);
       byPackage.get(exposure.key).push(exposure);
     }
+    let fingerprint = null;
     for (const [key, exposures] of byPackage) {
-      const found = upgradeOptions(state, dep, key, exposures, day, horizon, cache);
-      if (found.options.length > 0) pairs.push({ dep, key, ...found, assigned: false });
+      const options = singleOptions(planning, dep, key, exposures);
+      if (options.length > 0) candidates.push({ dep, key, options });
+      const { matrix } = planning.values(dep, key);
+      for (const exposure of exposures) {
+        const column = matrix.covers[matrix.indexOf.get(exposure.advisory_id)];
+        if (options.some((option) => !column[option.index])) continue;
+        if (fingerprint === null) fingerprint = runningFingerprint(dep);
+        const id = `${fingerprint}\n#${key}\n#${exposure.advisory_id}`;
+        if (!sets.has(id)) {
+          sets.set(id, smallestUpgradeSet({
+            dep,
+            planned: NO_UPGRADES,
+            key,
+            targets: planning.closers(dep, exposure),
+            newer: (name) => planning.newer(dep, name),
+            fits: (set) => set.size <= slots,
+            rank: (name, release) => -planning.valueOf(dep, name, release),
+          }, CANDIDATE_SET_SIZE).set);
+        }
+        const set = sets.get(id);
+        if (set) candidates.push({ dep, key, set });
+      }
     }
   }
-  return pairs;
+  return candidates;
+}
+
+function itemId(key, release) {
+  return `${key}@${release.text}`;
 }
 
 /**
- * Candidate slots: an upgrade of one package to one version. For packages that share slots,
- * every deployment that can move to that version is a member; a `plain` deployment and
- * package is a candidate of its own, at its best version.
+ * Candidate slots. A single upgrade of a shared-slot package to one version is one group,
+ * with every deployment that can move to that version as a member; a `plain` deployment and
+ * package is a group of its own, at its best version. A set of upgrades is a group of every
+ * deployment that can make that same set (only its own when it moves a `plain` package).
  */
-function buildGroups(pairs) {
+function buildGroups(planning, candidates) {
   const groups = new Map();
-  const join = (id, pair, option) => {
+  const join = (id, dep, set, value) => {
     if (!groups.has(id)) {
+      const items = [...set].map(([key, release]) => ({
+        key, release, ecosystem: dep.packages.get(key).ecosystem, id: itemId(key, release),
+      }));
       groups.set(id, {
-        id, key: pair.key, index: option.index, shared: sharesSlots(pair.running.ecosystem), members: [], taken: false,
+        id, items, members: [], taken: false,
       });
     }
-    groups.get(id).members.push({ pair, value: option.value });
+    groups.get(id).members.push({ dep, set, value });
   };
-  pairs.forEach((pair, n) => {
-    if (sharesSlots(pair.running.ecosystem)) {
-      for (const option of pair.options) join(`${pair.key}#${option.index}`, pair, option);
+  for (const candidate of candidates) {
+    const { dep, key } = candidate;
+    const shared = sharesSlots(dep.packages.get(key).ecosystem);
+    if (candidate.set) {
+      const items = [...candidate.set].map(([name, release]) => itemId(name, release)).sort().join('\n');
+      const plain = [...candidate.set.keys()].some((name) => !sharesSlots(dep.packages.get(name).ecosystem));
+      join(plain ? `${dep.deployment_id}\n${items}` : items, dep, candidate.set, planning.setValue(dep, candidate.set));
+    } else if (shared) {
+      for (const option of candidate.options) {
+        join(itemId(key, option.release), dep, new Map([[key, option.release]]), option.value);
+      }
     } else {
-      const best = pair.options.reduce((a, b) => (b.value > a.value ? b : a));
-      join(`plain#${n}`, pair, best);
+      const best = candidate.options.reduce((a, b) => (b.value > a.value ? b : a));
+      join(`${dep.deployment_id}\n${itemId(key, best.release)}`, dep, new Map([[key, best.release]]), best.value);
     }
-  });
+  }
   return [...groups.values()];
 }
 
-/** What taking a group would add now: its unassigned members' summed value, and their count. */
-function groupGain(group, positiveOnly) {
-  let value = 0;
-  let count = 0;
-  for (const member of group.members) {
-    if (member.pair.assigned || (positiveOnly && member.value <= 0)) continue;
-    value += member.value;
-    count += 1;
-  }
-  return { value, count };
-}
-
-/** Higher gain first; ties by package, then version index, then id, so plans are deterministic. */
+/** Higher gain per slot first; ties by group id, so plans are deterministic. */
 function before(a, b) {
-  if (a.value !== b.value) return a.value > b.value;
-  return (compareStrings(a.group.key, b.group.key) || (a.group.index - b.group.index)
-    || compareStrings(a.group.id, b.group.id)) < 0;
+  if (a.ratio !== b.ratio) return a.ratio > b.ratio;
+  return compareStrings(a.group.id, b.group.id) < 0;
 }
 
-/** A binary heap of {value, group} with the entry `before` all others on top. */
+/** A binary heap of {ratio, group} with the entry `before` all others on top. */
 class GroupHeap {
-  constructor(entries) {
+  constructor() {
     this.items = [];
-    for (const entry of entries) this.push(entry);
   }
 
   get size() {
@@ -374,78 +557,184 @@ class GroupHeap {
   }
 }
 
-/**
- * Takes groups while slots remain, best gain first. A group's gain only changes as its
- * members are planned elsewhere, so a popped entry is checked against its current gain and
- * re-queued when that has changed (lazy greedy). `positiveOnly`: count and plan only the
- * members whose upgrade is worth making.
- */
-function takeGroups(groups, plan, positiveOnly) {
-  const qualifies = (gain) => gain.count > 0 && (!positiveOnly || gain.value > 0);
-  const heap = new GroupHeap(groups.filter((g) => !g.taken)
-    .map((group) => ({ group, ...groupGain(group, positiveOnly) }))
-    .filter(qualifies));
-  while (plan.used < plan.slots && heap.size > 0) {
-    const entry = heap.pop();
-    const gain = groupGain(entry.group, positiveOnly);
-    if (!qualifies(gain)) continue;
-    if (gain.value !== entry.value) {
-      heap.push({ group: entry.group, ...gain });
-      continue;
+/** Chooses groups for a plan, greedily by gain per slot. */
+class GroupChooser {
+  constructor(groups, plan) {
+    this.groups = groups;
+    this.plan = plan;
+    // Groups of several upgrades by each upgrade, to requeue them as their upgrades get planned.
+    this.byItem = new Map();
+    for (const group of groups) {
+      if (group.items.length < 2) continue;
+      for (const item of group.items) {
+        if (!this.byItem.has(item.id)) this.byItem.set(item.id, []);
+        this.byItem.get(item.id).push(group);
+      }
     }
-    takeGroup(entry.group, plan, positiveOnly);
   }
-}
 
-function takeGroup(group, plan, positiveOnly) {
-  group.taken = true;
-  for (const member of group.members) {
-    if (member.pair.assigned || (positiveOnly && member.value <= 0)) continue;
-    assign(member.pair, group, plan);
+  /** Whether a member can still join the plan: its packages unplanned and rule 3 holding. */
+  eligible(member, positiveOnly) {
+    if (positiveOnly && member.value <= 0) return false;
+    const planned = this.plan.plannedFor(member.dep.deployment_id);
+    if (planned.size === 0) return true;
+    return this.plan.allows(member.dep, member.set);
   }
-}
 
-function assign(pair, group, plan) {
-  pair.assigned = true;
-  plan.add(pair.dep, pair.running, pair.key, group.index, pair.matrix.versions[group.index].text);
-}
-
-/**
- * Unplanned deployments join a version already on the plan, which costs no slot, at the
- * best such version for them. `positiveOnly`: only when that upgrade is worth making.
- */
-function joinTakenGroups(groups, plan, positiveOnly) {
-  const choice = new Map();
-  for (const group of groups) {
-    if (!group.taken || !group.shared) continue;
+  /** What taking a group would add now: its eligible members' summed value, and their count. */
+  gain(group, positiveOnly) {
+    let value = 0;
+    let count = 0;
     for (const member of group.members) {
-      if (member.pair.assigned || (positiveOnly && member.value <= 0)) continue;
-      const current = choice.get(member.pair);
-      if (!current || member.value > current.value) choice.set(member.pair, { group, value: member.value });
+      if (!this.eligible(member, positiveOnly)) continue;
+      value += member.value;
+      count += 1;
+    }
+    return { value, count };
+  }
+
+  cost(group) {
+    let cost = 0;
+    for (const item of group.items) cost += this.plan.itemCost(item.ecosystem, item.key, item.release);
+    return cost;
+  }
+
+  entry(group, positiveOnly) {
+    const gain = this.gain(group, positiveOnly);
+    const cost = this.cost(group);
+    const qualifies = gain.count > 0 && (!positiveOnly || gain.value > 0);
+    return qualifies ? {
+      group, cost, ratio: gain.value / Math.max(cost, 1),
+    } : null;
+  }
+
+  /**
+   * Takes groups while slots remain, best gain per slot first. A group's gain only changes
+   * as its members are planned elsewhere and its cost as its upgrades are, so a popped entry
+   * is checked against its current ratio and re-queued when that has changed (lazy greedy).
+   * `positiveOnly`: count and plan only the members whose upgrades are worth making.
+   */
+  take(positiveOnly) {
+    const { plan } = this;
+    const heap = new GroupHeap();
+    const queue = (group) => {
+      const entry = this.entry(group, positiveOnly);
+      if (entry) heap.push(entry);
+    };
+    for (const group of this.groups) if (!group.taken) queue(group);
+    while (plan.used < plan.slots && heap.size > 0) {
+      const popped = heap.pop();
+      if (popped.group.taken) continue;
+      const entry = this.entry(popped.group, positiveOnly);
+      if (!entry || entry.cost > plan.slots - plan.used) continue;
+      if (entry.ratio !== popped.ratio) {
+        heap.push(entry);
+        continue;
+      }
+      const newlyPlanned = entry.group.items.filter((item) => !plan.isPlanned(item.key, item.release));
+      this.takeGroup(entry.group, positiveOnly);
+      for (const item of newlyPlanned) {
+        for (const group of this.byItem.get(item.id) || []) if (!group.taken) queue(group);
+      }
     }
   }
-  for (const [pair, { group }] of choice) assign(pair, group, plan);
+
+  takeGroup(group, positiveOnly) {
+    group.taken = true;
+    for (const member of group.members) {
+      if (this.plan.used + this.plan.setCost(member.dep, member.set) > this.plan.slots) continue;
+      if (this.eligible(member, positiveOnly)) this.plan.addSet(member.dep, member.set);
+    }
+  }
+
+  /**
+   * Deployments join upgrades already on the plan, which cost no slot, the most valuable
+   * first. `positiveOnly`: only when that is worth making.
+   */
+  joinFree(positiveOnly) {
+    const choices = [];
+    for (const group of this.groups) {
+      if (this.cost(group) !== 0) continue;
+      for (const member of group.members) {
+        if (this.eligible(member, positiveOnly)) choices.push({ group, member });
+      }
+    }
+    choices.sort((a, b) => (b.member.value - a.member.value)
+      || compareStrings(a.member.dep.deployment_id, b.member.dep.deployment_id)
+      || compareStrings(a.group.id, b.group.id));
+    for (const { member } of choices) {
+      if (this.eligible(member, positiveOnly)) this.plan.addSet(member.dep, member.set);
+    }
+  }
 }
 
 /**
- * Improved policy. Values each deployment's possible upgrades of a package over the days
- * until it can next be planned plus LOOKAHEAD_DAYS, then fills the slots with the upgrades
- * worth the most per slot, where one slot moves every deployment of a shared-slot package to
- * the same version. Deployments then join versions already planned for free. While slots
- * remain, every other deployment and package with a closable exposure is planned too (§1
- * rule 4), joining planned versions first.
+ * Rule 4, exactly: while slots remain, every open exposure that some set of upgrades of its
+ * deployment could close, joining the plan under rule 3, gets the first such set found,
+ * preferring upgrades already on the plan, then the most valuable. Repeats until a pass adds
+ * nothing, since upgrades planned for one exposure can make another's set cost fewer slots.
+ */
+function fillRuleFour(planning, plan) {
+  const listed = [];
+  for (const dep of eligibleDeployments(planning.state, planning.day)) {
+    for (const exposure of dep.exposures.values()) {
+      const closers = planning.closers(dep, exposure);
+      if (closers.length > 0) {
+        listed.push({
+          weight: planning.state.weight(dep, exposure, planning.day), dep, exposure, closers,
+        });
+      }
+    }
+  }
+  listed.sort(byWeight);
+  const hopeless = new Set();
+  let added = true;
+  while (added) {
+    added = false;
+    for (const item of listed) {
+      if (plan.used >= plan.slots) return;
+      const { dep, exposure, closers } = item;
+      if (hopeless.has(item) || plan.has(dep.deployment_id, exposure.key)) continue;
+      const found = searchUpgradeSet({
+        dep,
+        planned: plan.plannedFor(dep.deployment_id),
+        key: exposure.key,
+        targets: closers,
+        newer: (key) => planning.newer(dep, key),
+        fits: (set) => plan.fits(dep, set),
+        rank: (key, release) => NEW_SLOT_RANK * plan.itemCost(dep.packages.get(key).ecosystem, key, release)
+          - planning.valueOf(dep, key, release),
+      });
+      if (found.set) {
+        plan.addSet(dep, found.set);
+        added = true;
+      } else if (!found.costLimited) {
+        hopeless.add(item);
+      }
+    }
+  }
+}
+
+/**
+ * Improved policy. Values each deployment's possible upgrades over the days until it can
+ * next be planned plus LOOKAHEAD_DAYS, then fills the slots with the upgrades worth the most
+ * per slot, where one slot moves every deployment of a shared-slot package to the same version
+ * and a set of upgrades that keeps requirements holding counts the slots it adds. Deployments
+ * then join upgrades already planned for free. While slots remain, every other open exposure
+ * that can be closed is planned too (rule 4), joining planned upgrades first.
  */
 function weightedPlan(state, day, slots, cache) {
-  const pairs = collectPairs(state, day, cache);
-  const groups = buildGroups(pairs);
+  const planning = new Planning(state, day, cache);
   const plan = new PlanBuilder(slots);
-  takeGroups(groups, plan, true);
-  joinTakenGroups(groups, plan, true);
+  const chooser = new GroupChooser(buildGroups(planning, collectCandidates(planning, slots)), plan);
+  chooser.take(true);
+  chooser.joinFree(true);
   if (plan.used < plan.slots) {
-    joinTakenGroups(groups, plan, false);
-    takeGroups(groups, plan, false);
+    chooser.joinFree(false);
+    chooser.take(false);
   }
-  joinTakenGroups(groups, plan, true);
+  chooser.joinFree(true);
+  fillRuleFour(planning, plan);
   return plan.upgrades;
 }
 

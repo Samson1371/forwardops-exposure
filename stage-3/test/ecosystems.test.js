@@ -17,9 +17,9 @@ test('releases carry their ecosystem; plain is the default; versions follow the 
   try {
     const heron = await release(svc, 'heron', 'libz', '2.0');
     assert.equal(heron.status, 201);
-    assert.deepEqual(heron.body, { release: { ecosystem: 'heron', package: 'libz', version: '2.0', day: 0 } });
+    assert.deepEqual(heron.body, { release: { ecosystem: 'heron', package: 'libz', version: '2.0', day: 0, requires: [] } });
     const plain = await release(svc, null, 'libz', '2.0.0');
-    assert.deepEqual(plain.body, { release: { ecosystem: 'plain', package: 'libz', version: '2.0.0', day: 0 } });
+    assert.deepEqual(plain.body, { release: { ecosystem: 'plain', package: 'libz', version: '2.0.0', day: 0, requires: [] } });
     // The same name in another ecosystem is another package.
     assert.equal((await release(svc, 'crane', 'libz', '2.0.0')).status, 201);
     // The same version written another way is already released.
@@ -110,7 +110,7 @@ test('scans keep what they wrote; packages order by ecosystem then name; exposur
     assert.deepEqual(all.map((e) => [e.advisory_id, e.ecosystem, e.package, e.version]),
       [['C1', 'crane', 'zed', '0:1.0~rc1-1'], ['H1', 'heron', 'libz', '1.4.0']]);
     assert.deepEqual(Object.keys(all[0]), ['deployment_id', 'advisory_id', 'ecosystem', 'package', 'version',
-      'opened_day', 'fix_by', 'exploited', 'overdue']);
+      'via', 'opened_day', 'fix_by', 'exploited', 'overdue']);
     const heron = (await svc.get('/exposures?ecosystem=heron', T.ops)).body;
     assert.deepEqual(heron.exposures.map((e) => e.advisory_id), ['H1']);
     assert.deepEqual((await svc.get('/exposures?ecosystem=plain', T.ops)).body.exposures, []);

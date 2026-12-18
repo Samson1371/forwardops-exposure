@@ -34,7 +34,7 @@ test('a stage-1 export imports; its completed responses repeat byte for byte', a
     assert.deepEqual(exposures.map((e) => [e.advisory_id, e.ecosystem, e.exploited]), [['A1', 'plain', true]]);
     assert.equal((await svc.get('/summary', T.ops)).body.day, 3);
     const release = await svc.post('/releases', T.feed, { package: 'libz', version: '1.3.0', day: 3 });
-    assert.deepEqual(release.body, { release: { ecosystem: 'plain', package: 'libz', version: '1.3.0', day: 3 } });
+    assert.deepEqual(release.body, { release: { ecosystem: 'plain', package: 'libz', version: '1.3.0', day: 3, requires: [] } });
     // The key reused with another body is still recognised as the stage-1 request's.
     const reused = await svc.post('/releases', T.feed, { package: 'libz', version: '1.4.0', day: 3 }, 'r1');
     assert.equal(reused.body.error.code, 'idempotency_key_reuse');
