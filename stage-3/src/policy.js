@@ -209,6 +209,7 @@ class Planning {
     this.day = day;
     this.cache = cache;
     this.newerCache = new Map();
+    this.startCache = new Map();
     this.valueCache = new Map();
     this.sharedValues = new Map();
     this.horizons = new Map();
@@ -290,7 +291,8 @@ class Planning {
 
   /** Index of the first release of `key` newer than what the deployment runs. */
   start(dep, key) {
-    return firstIndexNewerThan(this.matrix(key).versions, dep.packages.get(key).parsed);
+    return Planning.remembered(this.startCache, dep, key,
+      () => firstIndexNewerThan(this.matrix(key).versions, dep.packages.get(key).parsed));
   }
 
   /** Non-yanked releases of `key` newer than what the deployment runs, oldest first. */

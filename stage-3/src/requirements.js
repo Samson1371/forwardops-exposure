@@ -407,16 +407,17 @@ class RequirementGraph {
   needs(p, q) {
     if (!this.ranges[p]) {
       // Every neighbour's at once, in one pass over the releases' requirements.
-      const byNeighbour = new Map(this.neighbors[p].map((n) => [n, new Array(this.options[p].length)]));
+      const byNeighbour = new Array(this.names.length);
+      for (const n of this.neighbors[p]) byNeighbour[n] = new Array(this.options[p].length);
       this.options[p].forEach((release, a) => {
         for (const requirement of release.requires) {
-          const ranges = byNeighbour.get(this.index.get(requirement.key));
-          if (ranges) ranges[a] = requirement.parsed;
+          const q = this.index.get(requirement.key);
+          if (q !== undefined && byNeighbour[q]) byNeighbour[q][a] = requirement.parsed;
         }
       });
       this.ranges[p] = byNeighbour;
     }
-    return this.ranges[p].get(q);
+    return this.ranges[p][q];
   }
 
   /** A moved release whose requirement names a package the deployment does not run never holds. */
@@ -463,7 +464,7 @@ class RequirementGraph {
         }
         return bits;
       });
-      known.values = this.narrow(values, this.names.map((name, p) => p));
+      known.values = this.narrow(values, this.names.map((name, p) => p), []);
     }
     if (added.length > 0) node.values = known.values && this.fixAll(known.values, added);
     return node.values;
@@ -488,54 +489,82 @@ class RequirementGraph {
   /** `values` with each of `held` ({name, release}) held, narrowed again; null when nothing can hold. */
   fixAll(values, held) {
     const next = values.slice();
-    const start = new Set();
+    const changed = [];
     for (const { name, release } of held) {
       const p = this.index.get(name);
       const a = this.position.get(release);
       if (!has(values[p], a)) return null;
       next[p] = new Uint32Array(this.words[p]);
       next[p][a >>> 5] = 1 << (a & 31);
-      for (const q of this.neighbors[p]) start.add(q);
-      start.add(p);
+      changed.push(p);
     }
-    return this.narrow(next, [...start]);
+    return this.narrow(next, changed, changed);
   }
 
-  /** Drops every value with no compatible value left in some neighbour, until none changes. */
-  narrow(values, start) {
-    const queue = start.slice();
-    const queued = new Set(queue);
+  /**
+   * Drops every value with no compatible value left in some neighbour, until none changes.
+   * `everyArc` packages are checked against all their neighbours; otherwise a package is
+   * checked only against the neighbours whose values went down (`changed`, then any that
+   * shrink here), as only those can take a value's support away.
+   */
+  narrow(values, everyArc, changed) {
+    const width = this.names.length;
+    const queued = new Uint8Array(width);
+    const checkAll = new Uint8Array(width);
+    const shrunk = new Array(width);
+    const queue = [];
+    const enqueue = (p) => {
+      if (!queued[p]) {
+        queued[p] = 1;
+        queue.push(p);
+      }
+    };
+    const wentDown = (p) => {
+      for (const r of this.neighbors[p]) {
+        if (!checkAll[r]) {
+          if (!shrunk[r]) shrunk[r] = [p];
+          else if (!shrunk[r].includes(p)) shrunk[r].push(p);
+        }
+        enqueue(r);
+      }
+    };
+    for (const p of everyArc) {
+      checkAll[p] = 1;
+      enqueue(p);
+    }
+    for (const p of changed) wentDown(p);
     for (let head = 0; head < queue.length; head += 1) {
       const p = queue[head];
-      queued.delete(p);
+      queued[p] = 0;
+      const arcs = checkAll[p] ? this.neighbors[p] : shrunk[p];
+      checkAll[p] = 0;
+      shrunk[p] = undefined;
+      if (!arcs || arcs.length === 0) continue;
       const current = values[p];
       let kept = null;
       for (let a = 0; a < this.options[p].length; a += 1) {
-        if (!has(current, a) || this.supported(values, p, a)) continue;
+        if (!has(current, a) || this.supported(values, p, a, arcs)) continue;
         if (!kept) kept = current.slice();
         kept[a >>> 5] &= ~(1 << (a & 31));
       }
       if (!kept) continue;
-      if (kept.every((word) => word === 0)) return null;
+      let left = 0;
+      for (const word of kept) left |= word;
+      if (left === 0) return null;
       values[p] = kept;
-      for (const r of this.neighbors[p]) {
-        if (!queued.has(r)) {
-          queued.add(r);
-          queue.push(r);
-        }
-      }
+      wentDown(p);
     }
     return values;
   }
 
   /**
-   * Whether every neighbour of `p` still has a value compatible with release `a` of `p`: one
-   * where the requirements between the two releases hold, or neither moves.
+   * Whether each of the neighbours `arcs` of `p` still has a value compatible with release `a`
+   * of `p`: one where the requirements between the two releases hold, or neither moves.
    */
-  supported(values, p, a) {
+  supported(values, p, a, arcs) {
     const supports = this.supports[p];
     const row = a * this.names.length;
-    for (const q of this.neighbors[p]) {
+    for (const q of arcs) {
       const domain = values[q];
       const last = supports[row + q];
       if (last >= 0 && has(domain, last)) continue;
