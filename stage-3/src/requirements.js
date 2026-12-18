@@ -92,14 +92,17 @@ function runningRelease(dep, key) {
  * @param options.fits (chosen: Map) -> whether the plan can take `chosen` as well
  * @param options.rank (key, release) -> number; lower is tried first (optional)
  * @param options.maxSize largest set to consider (default: unlimited)
- * @returns {set: Map|null, costLimited: bool, sizeLimited: bool}
+ * @param options.maxVisits sets to examine before giving up (default: unlimited)
+ * @returns {set: Map|null, costLimited, sizeLimited, visitLimited}: why none was found
  */
 function searchUpgradeSet(options) {
   const {
-    dep, planned, key, targets, newer, fits, rank, maxSize = Infinity,
+    dep, planned, key, targets, newer, fits, rank, maxSize = Infinity, maxVisits = Infinity,
   } = options;
   const seen = new Set();
-  const outcome = { set: null, costLimited: false, sizeLimited: false };
+  const outcome = {
+    set: null, costLimited: false, sizeLimited: false, visitLimited: false,
+  };
   const chosen = new Map();
   const order = (list) => (rank ? list.slice().sort((a, b) => rank(a[0], a[1]) - rank(b[0], b[1])) : list);
 
@@ -108,6 +111,10 @@ function searchUpgradeSet(options) {
   function visit() {
     const signature = setSignature(chosen);
     if (seen.has(signature)) return false;
+    if (seen.size >= maxVisits) {
+      outcome.visitLimited = true;
+      return false;
+    }
     seen.add(signature);
     if (!fits(chosen)) {
       outcome.costLimited = true;
@@ -137,7 +144,7 @@ function searchUpgradeSet(options) {
       chosen.set(name, release);
       const found = visit();
       chosen.delete(name);
-      if (found) return true;
+      if (found || outcome.visitLimited) return found;
     }
     return false;
   }
@@ -147,7 +154,7 @@ function searchUpgradeSet(options) {
     chosen.set(key, release);
     const found = visit();
     chosen.delete(key);
-    if (found) break;
+    if (found || outcome.visitLimited) break;
   }
   return outcome;
 }
@@ -157,10 +164,10 @@ function searchUpgradeSet(options) {
  * caps the size tried.
  */
 function smallestUpgradeSet(options, limit = Infinity) {
-  let last = { set: null, costLimited: false, sizeLimited: false };
+  let last = null;
   for (let size = 1; size <= limit; size += 1) {
     last = searchUpgradeSet({ ...options, maxSize: size });
-    if (last.set || !last.sizeLimited) return last;
+    if (last.set || last.visitLimited || !last.sizeLimited) return last;
   }
   return last;
 }

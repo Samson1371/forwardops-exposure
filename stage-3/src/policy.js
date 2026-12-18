@@ -14,9 +14,11 @@ const LOOKAHEAD_DAYS = 14;
 const UNEXPLOITED_LIKELIHOOD_WEIGHT = 3;
 // How far ahead to look for a deployment's next plannable day (windows and freezes).
 const PLANNABLE_SEARCH_DAYS = 60;
-// Largest set of upgrades of one deployment the weighted policy weighs as a candidate. Rule 4
-// is still met exactly by the final search, which has no such limit.
+// Largest set of upgrades of one deployment the weighted policy weighs as a candidate, and
+// how many sets it examines to find one. Rule 4 is still met exactly by the final search,
+// which has no such limits.
 const CANDIDATE_SET_SIZE = 4;
+const CANDIDATE_SET_VISITS = 200;
 // Ranks a slot already on the plan before any value difference when searching for a set.
 const NEW_SLOT_RANK = 1e15;
 
@@ -196,6 +198,21 @@ class Planning {
     this.horizons = new Map();
   }
 
+  /** A per-deployment, per-package memo of `compute`. */
+  static remembered(cache, dep, key, compute) {
+    let byKey = cache.get(dep);
+    if (!byKey) {
+      byKey = new Map();
+      cache.set(dep, byKey);
+    }
+    let found = byKey.get(key);
+    if (found === undefined) {
+      found = compute();
+      byKey.set(key, found);
+    }
+    return found;
+  }
+
   matrix(key) {
     return packageMatrix(this.state, key, this.cache);
   }
@@ -207,12 +224,8 @@ class Planning {
 
   /** Non-yanked releases of `key` newer than what the deployment runs, oldest first. */
   newer(dep, key) {
-    const id = `${dep.deployment_id}\u0000${key}`;
-    if (!this.newerCache.has(id)) {
-      const { versions } = this.matrix(key);
-      this.newerCache.set(id, versions.slice(this.start(dep, key)).filter((release) => !release.yanked));
-    }
-    return this.newerCache.get(id);
+    return Planning.remembered(this.newerCache, dep, key, () => this.matrix(key).versions
+      .slice(this.start(dep, key)).filter((release) => !release.yanked));
   }
 
   /** Releases that would close an open exposure: newer, not yanked, outside its ranges. */
@@ -238,11 +251,8 @@ class Planning {
 
   /** {matrix, value, covering} of moving `key` on the deployment (see packageValues). */
   values(dep, key) {
-    const id = `${dep.deployment_id}\u0000${key}`;
-    if (!this.valueCache.has(id)) {
-      this.valueCache.set(id, packageValues(this, dep, key, this.exposuresOf(dep, key)));
-    }
-    return this.valueCache.get(id);
+    return Planning.remembered(this.valueCache, dep, key,
+      () => packageValues(this, dep, key, this.exposuresOf(dep, key)));
   }
 
   /** Value of moving `key` to `release` on the deployment. */
@@ -455,6 +465,7 @@ function collectCandidates(planning, slots) {
             newer: (name) => planning.newer(dep, name),
             fits: (set) => set.size <= slots,
             rank: (name, release) => -planning.valueOf(dep, name, release),
+            maxVisits: CANDIDATE_SET_VISITS,
           }, CANDIDATE_SET_SIZE).set);
         }
         const set = sets.get(id);

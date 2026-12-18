@@ -80,3 +80,57 @@ test('an import the service did not produce is refused and changes nothing', asy
     assert.deepEqual((await svc.get('/_test/export')).body, before);
   } finally { await svc.stop(); }
 });
+
+// Recorded from the stage-2 service (stage-2/ at its passing commit): requests, exact
+// response text, and its export at day 3.
+const STAGE_TWO = require('./fixtures/stage2-session.json');
+
+test('a stage-2 export imports; its responses repeat exactly and the quarter continues', async () => {
+  const svc = await startService();
+  try {
+    assert.equal((await importDocument(svc, STAGE_TWO.export)).status, 204);
+    for (const request of STAGE_TWO.requests) {
+      assert.deepEqual(await rawPost(svc, request), { status: request.status, text: request.text },
+        `${request.path} ${request.key}`);
+    }
+    // Packages keep their ecosystems; imported releases require nothing, so every exposed
+    // package is its own top-level package.
+    const exposures = (await svc.get('/exposures', T.ops)).body.exposures;
+    assert.deepEqual(exposures.map((e) => [e.deployment_id, e.advisory_id, e.ecosystem, e.via]), [
+      ['d1', 'A1', 'wren', ['libz']], ['d1', 'A2', 'heron', ['app']], ['d3', 'A1', 'wren', ['libz']]]);
+    // Reads of the past start at the document's highest day.
+    for (const day of [0, 2]) {
+      for (const path of ['/exposures', '/summary', '/deployments/d1']) {
+        assert.equal((await svc.get(`${path}?as_of=${day}`, T.ops)).status, 422, `${path} as_of=${day}`);
+      }
+    }
+    assert.deepEqual((await svc.get('/summary?as_of=3', T.ops)).body, (await svc.get('/summary', T.ops)).body);
+    const next = await svc.post('/releases', T.feed, {
+      ecosystem: 'wren', package: 'libz', version: '1.2.0', day: 4, requires: [{ package: 'app', range: { introduced: null, fixed: null } }],
+    });
+    assert.equal(next.status, 201);
+    assert.equal((await svc.get('/exposures?as_of=4', T.ops)).status, 200);
+    assert.equal((await svc.get('/exposures?as_of=3', T.ops)).status, 200);
+  } finally { await svc.stop(); }
+});
+
+test('a stage-2 import survives a restart and a stage-3 export, floor included', async () => {
+  const first = await startService();
+  let exported;
+  try {
+    assert.equal((await importDocument(first, STAGE_TWO.export)).status, 204);
+    exported = (await first.get('/_test/export')).body;
+  } finally { await first.stop(); }
+  const restarted = await startService({ dir: first.dir });
+  const other = await startReset();
+  try {
+    assert.equal((await importDocument(other, exported)).status, 204);
+    for (const svc of [restarted, other]) {
+      for (const request of STAGE_TWO.requests) {
+        assert.deepEqual(await rawPost(svc, request), { status: request.status, text: request.text });
+      }
+      assert.equal((await svc.get('/summary?as_of=2', T.ops)).status, 422);
+      assert.equal((await svc.get('/summary?as_of=3', T.ops)).status, 200);
+    }
+  } finally { await restarted.stop(); await other.stop(); }
+});
