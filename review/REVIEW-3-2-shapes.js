@@ -4,8 +4,9 @@
 //   fleet:  300 deployments (20 teams) each run k + a1..a29 at 1.0.0, a chain whose end needs
 //           a package not run; one advisory per package (30), so every (deployment, package)
 //           is listed and no set exists: 9,000 failing searches in one plan.
-//   random: 30 deployments x 30 packages (900 releases, 30 versions each), every release up to
-//           10 random requirements with random ranges; 60 advisories; slots 1,000.
+//   random: DEPS (30) deployments x 30 packages with VERSIONS (30) releases each, every release up
+//           to 10 random requirements (REQS=n: exactly n; WIDTH=w: ranges w versions wide); ADVS
+//           (60) advisories; RANDRUN=1: each deployment runs its own random older versions.
 const path = require('path');
 const fs = require('fs'); const os = require('os');
 const src = path.resolve(process.argv[2]);
@@ -49,23 +50,31 @@ const { createService } = require(path.join(src, 'server'));
   } else {
     for (let i = 0; i < 30; i += 1) names.push(`p${String(i).padStart(2, '0')}`);
     const v = (j) => `${j + 1}.0.0`;
+    const RV = Number(process.env.VERSIONS || 30); const REQS = Number(process.env.REQS || 10);
+    const WIDTH = Number(process.env.WIDTH || 0);
     for (let i = 0; i < 30; i += 1) {
-      for (let j = 0; j < 30; j += 1) {
-        const others = names.filter((x) => x !== names[i]).sort(() => rnd() - 0.5).slice(0, Math.floor(rnd() * 11));
+      for (let j = 0; j < RV; j += 1) {
+        const others = names.filter((x) => x !== names[i]).sort(() => rnd() - 0.5).slice(0, process.env.REQS ? REQS : Math.floor(rnd() * 11));
         const requires = j === 0 ? [] : others.map((o) => {
-          const lo = Math.floor(rnd() * 30); const hi = lo + 1 + Math.floor(rnd() * (30 - lo));
-          return { package: o, range: { introduced: rnd() < 0.2 ? null : v(lo), fixed: hi >= 30 || rnd() < 0.2 ? null : v(hi) } };
+          if (WIDTH) { const lo = Math.floor(rnd() * (RV - WIDTH)); return { package: o, range: { introduced: v(lo), fixed: v(lo + WIDTH) } }; }
+          const lo = Math.floor(rnd() * RV); const hi = lo + 1 + Math.floor(rnd() * (RV - lo));
+          return { package: o, range: { introduced: rnd() < 0.2 ? null : v(lo), fixed: hi >= RV || rnd() < 0.2 ? null : v(hi) } };
         });
         await rel(names[i], v(j), requires);
       }
       running[names[i]] = '1.0.0';
     }
   }
-  const pkgs = names.map((p) => ({ ecosystem: 'wren', package: p, version: running[p] }));
-  for (const d of deployments) await call(`/deployments/${d.deployment_id}/scans`, 'ss', { day: 0, packages: pkgs });
+  for (const d of deployments) {
+    // RANDRUN: each deployment runs its own random older versions (different requirement graphs).
+    const pkgs = names.map((p) => ({ ecosystem: 'wren', package: p,
+      version: process.env.RANDRUN ? `${1 + Math.floor(rnd() * Math.floor(Number(process.env.VERSIONS || 30) / 2))}.0.0` : running[p] }));
+    await call(`/deployments/${d.deployment_id}/scans`, 'ss', { day: 0, packages: pkgs });
+  }
   const advisories = Number(process.env.ADVS || (shape === 'fleet' ? 30 : 60));
   for (let a = 0; a < advisories; a += 1) {
-    const fixed = shape === 'fleet' ? '2.0.0' : `${2 + Math.floor(rnd() * 20)}.0.0`;
+    const top = Number(process.env.VERSIONS || 30);
+    const fixed = shape === 'fleet' ? '2.0.0' : `${2 + Math.floor(rnd() * (top - 2))}.0.0`;
     await call('/advisories', 'ff', { advisory_id: `A${a}`, ecosystem: 'wren', package: names[a % 30],
       ranges: [{ introduced: null, fixed }], severity: 40 + (a % 60), likelihood: 500, day: 0 });
   }
