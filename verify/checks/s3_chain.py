@@ -156,8 +156,84 @@ def fleet(c, rec, label, ndeps, nver, nadv, n=29, conc=False, mode="dead", plan_
         print(f"{lab}: {r.status}, {nup} upgrades, {r.ms:.0f} ms", flush=True)
 
 
+def dense(c, rec, label, width, seed, ndeps=300, nver=100, nreq=10, nadv=600, conc=False, plan_slots=(1000, 30, 5),
+          sample=20):
+    """AC-3.16b family (3), dense random graphs: ndeps deployments in 20 teams (all windows) each run the same 30 wren
+    packages at random versions (index < nver/2); nver versions per package (30 x 100 = 3,000 releases); every
+    release above the first requires nreq other packages, each in a range `width` versions wide at a random place;
+    nadv advisories (package a % 30, fixed at a random version). Checks: 201, rule 3 on every upgraded deployment,
+    slots used <= slots, rule 4 on a sample of exposures (exact search, capped), time < 1 s."""
+    import random
+    rnd = random.Random(seed)
+    teams = tuple(f"t{i:02d}" for i in range(20))
+    deps = [(f"d{i:03d}", teams[i % 20], 1 + i % 5, [0, 1, 2, 3, 4, 5, 6]) for i in range(ndeps)]
+    ctx = Ctx3(c, deps=deps, teams=teams)
+    ctx.m.SEARCH_CAP = 20000
+    m = ctx.must
+    names = [f"p{i:02d}" for i in range(30)]
+    v = lambda j: f"{j + 1}.0.0"  # noqa: E731
+    for p in names:
+        others = [x for x in names if x != p]
+        for j in range(nver):
+            rq = []
+            if j:
+                for o in rnd.sample(others, nreq):
+                    lo = rnd.randrange(nver - width)
+                    rq.append(R(o, v(lo), v(lo + width)))
+            m(ctx.release(W, p, v(j), 0, requires=rq), 201, "rel")
+    for d, *_ in deps:
+        m(ctx.scan(d, 0, [E(W, p, v(rnd.randrange(nver // 2))) for p in names]), 200, "scan")
+    for i in range(nadv):
+        m(ctx.advisory(f"A{i:03d}", W, names[i % 30], [{"introduced": None, "fixed": v(1 + rnd.randrange(nver - 2))}],
+                       40 + i % 60, 500, 0), 201, "adv")
+    head = f"{label} dense {ndeps} x 30 packages, {nver} versions, {nreq} reqs W={width}, {nadv} advisories, seed {seed}"
+    print(f"{head}: setup done, {len(ctx.m.exp)} open exposures", flush=True)
+    if conc:
+        conc_probe(c, ctx, rec, f"{head}, slots {plan_slots[0]}", plan_slots[0], f"k-dense-{width}-{seed}")
+        return
+    for day, slots in enumerate(plan_slots, start=1):
+        r = ctx.plan(day, slots)
+        lab = f"{head}, slots {slots}"
+        if r.status != 201:
+            rec.add("AC-3.16b", lab, "FAIL", "201 < 1000 ms", f"{r.short()[:120]} {r.ms:.0f} ms")
+            print(f"{lab}: {r.short()[:120]} {r.ms:.0f} ms", flush=True)
+            continue
+        ups = r.body["plan"]["upgrades"]
+        used = len({(u["package"], u["version"]) for u in ups})
+        rec.ok("AC-3.5", f"{lab}: slots used <= slots (shared)", used <= slots, f"<= {slots}", used)
+        vio = ctx.m.check_plan3(day, slots, ups, sample=sample, rnd=rnd)
+        r3 = [x for x in vio if x.startswith("rule 3")]
+        r4 = [x for x in vio if x.startswith("rule 4")]
+        notes = [x for x in vio if x.startswith("note")]
+        rec.ok("AC-3.5", f"{lab}: rule 3 (every upgrade)", not r3, "no violation", r3[:3])
+        rec.ok("AC-3.6", f"{lab}: rule 4 on {sample} sampled exposures ({len(notes)} searches too large)", not r4,
+               "no violation", r4[:3])
+        rec.ok("AC-3.16b", f"{lab}: POST /plans {r.ms:.0f} ms", r.ms < 1000, "< 1000 ms", f"{r.ms:.0f} ms")
+        print(f"{lab}: {r.status}, {len(ups)} upgrades, {used} slots used, {r.ms:.0f} ms, rule3 {len(r3)} rule4 {len(r4)}"
+              f" notes {len(notes)}", flush=True)
+
+
+def conc_probe(c, ctx, rec, lab, slots, k):
+    """One POST /plans and 49 reads in flight together; every request within 1 s (AC-3.18 / AC-3.16b)."""
+    from concurrent.futures import ThreadPoolExecutor
+    did = next(iter(ctx.team_of))
+    jobs = [("POST", "/plans", {"day": 1, "slots": slots})] + \
+           [("GET", p, None) for p in ("/summary", "/exposures?limit=50", f"/deployments/{did}") * 17][:49]
+    with ThreadPoolExecutor(max_workers=50) as ex:
+        rs = list(ex.map(lambda j: c.call(j[0], j[1], j[2], token=ctx.tok["ops"],
+                                          key=None if j[0] == "GET" else k), jobs))
+    slow = sorted(((r.method + " " + r.path.split("?")[0], round(r.ms)) for r in rs if r.ms >= 1000), key=lambda x: -x[1])
+    rec.ok("AC-3.18", f"{lab}: 1 plan + 49 reads in flight, every request 2xx within 1 s",
+           not slow and all(r.status < 300 for r in rs), "all < 1000 ms",
+           f"{len(slow)} of 50 >= 1 s, max {slow[:1]}, statuses {sorted({r.status for r in rs})}")
+    print(f"{lab}: 1 plan + 49 reads in flight: {len(slow)} of 50 took >= 1 s; max {slow[:3]}", flush=True)
+
+
 def main():
     ap = argparse.ArgumentParser()
+    ap.add_argument("--dense", help="W,W,... (AC-3.16b family 3: dense random graphs, ranges W versions wide)")
+    ap.add_argument("--seeds", default="1")
+    ap.add_argument("--deps", type=int, default=300)
     ap.add_argument("--fleet", help="D:V:A;D:V:A... (deployments, newer versions per package, advisories)")
     ap.add_argument("--base", required=True)
     ap.add_argument("--label", default="")
@@ -174,6 +250,16 @@ def main():
     else:
         c = Client(a.base, timeout=a.timeout)
     rec = Rec()
+    if a.dense:
+        for w in (int(x) for x in a.dense.split(",")):
+            for s in (int(x) for x in a.seeds.split(",")):
+                dense(c, rec, a.label, w, s, ndeps=a.deps, conc=a.conc,
+                      plan_slots=tuple(int(x) for x in a.slots.split(",")))
+        print("rows", rec.counts())
+        if a.out:
+            with open(a.out, "w", newline="\n") as f:
+                f.write(f"# s3_chain.py --dense {a.label} ({a.base})\n\n" + rec.markdown() + "\n")
+        return 1 if rec.counts()["FAIL"] else 0
     if a.fleet:
         for spec in a.fleet.split(";"):
             parts = spec.split(":")

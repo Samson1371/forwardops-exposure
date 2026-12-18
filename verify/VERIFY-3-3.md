@@ -182,3 +182,50 @@ The job's checks pass by the job's rule: "claimed stage: 3 on the shipped checks
 AC-3.16 and AC-3.18 still fail. On requirement chains that can close, 300 deployments x 30 packages with 99 versions each, the default
 policy takes 7 to 45 s when slots are few (slots 2 to 5), and the starting policy takes 1.1 to 4.4 s at every slots value
 tried. Requests in flight wait behind such a plan (44.5 s). **VERIFY FAIL.**
+
+## 8. Re-judged against the RULING (PLAN.md 4549611: AC-3.16 replaced by AC-3.16a/b/c)
+
+The Lead's order: judge round 3 against AC-3.16a/b/c, and time family (3) in the container. Everything above was
+measured at 1bea43c and still applies: s3_ac full, the isolated harness, a seed-29 full-volume run (run 2) and the
+chain fleets of family (2).
+
+### Family (3): dense random graphs
+
+`verify/checks/s3_chain.py --dense W` and `verify/checks/s3_dense.sh` are my own generator of the family as the RULING
+states it, run over HTTP against `df-verify-stage-3:1bea43c` (2 CPU / 3 GiB):
+- 300 deployments in 20 teams, all windows.
+- The same 30 wren packages, at random versions below index 50.
+- 100 versions per package (3,000 releases). Every release above the first requires 10 other packages, each in a range
+  W versions wide at a random place.
+- 600 advisories, seed 1.
+- Each plan is checked for: 201; rule 3 on every upgrade; shared slots ≤ slots; rule 4 on 20 sampled exposures with my
+  exact search, capped at 20,000 candidate sets.
+
+| Policy | W | slots 1000 | slots 30 | slots 5 | upgrades |
+|---|---|---|---|---|---|
+| weighted | 5 | **7,109 ms** | **7,288 ms** | **6,395 ms** | 0 / 0 / 0 |
+| weighted | 20 | **39,642 ms** | **37,494 ms** | **41,072 ms** | 0 / 0 / 0 |
+| weighted | 50 | **20,263 ms** | **3,054 ms** | **3,193 ms** | 8,881 (212 slots) / 51 / 7 |
+| baseline | 5 | **7,984 ms** | **7,413 ms** | **9,565 ms** | 0 / 0 / 0 |
+| baseline | 20 | **42,268 ms** | **38,326 ms** | **50,015 ms** | 0 / 0 / 0 |
+| baseline | 50 | **no answer within 600 s** | **no answer within 600 s** | not run (stopped) | |
+
+- Rules 3 and 4: rule 3 holds and slots stay within the limit on every plan that answered. On W=50 (weighted) all 60
+  sampled rule-4 searches finished, with no missed set. On W=5 and W=20 my oracle stopped at its cap on every sample
+  (NOTE), so rule 4 is unverified there; every plan was empty.
+- In flight (AC-3.18 / AC-3.16b): on W=20 with slots 1,000, 1 plan + 49 reads (`/summary`, `/exposures`, a deployment)
+  went out together. 49 of 50 (weighted) and 50 of 50 (baseline) took 1 s or more, max 42,192 / 43,979 ms, all 2xx.
+- Outputs: `s3-3/dense.txt` (every row, including the baseline W=50 timeouts), `dense-weighted.md`,
+  `dense-conc-*.md`. I stopped the baseline W=50 run after the two 600 s timeouts to free the machine, so no
+  `dense-baseline.md` file was written.
+
+### Per AC under the RULING
+
+| AC | Result | Evidence |
+|---|---|---|
+| AC-3.16a | PASS | Three full-volume runs (seeds 13, 29, 13): every non-plan request under 1 s at 50 in flight. Scans max 420 ms, releases max 217 ms, export max 226 ms (20 exports, median 127), as_of reads max 260 ms, reset max 26 ms, import 6.4 to 6.7 s (< 10 s). |
+| AC-3.16b | **FAIL** | Family (2), section 3: closing chain fleets, 300 x k..a29, 99 versions. Weighted takes 38 to 45 s at slots 5, 28.5 s at 4 and 7.1 s at 2; baseline takes 3.2 to 4.4 s at slots 1,000/30 and 1.1 to 1.3 s at slots 5. Family (3), above: every W and both policies take 3.1 s to more than 600 s. Family (1): one plan of 534 took 1,002 ms (seed 29, day 41); 5 repeats took 493 to 634 ms. Requests in flight behind a slow plan wait 42 to 44.5 s. |
+| AC-3.16c | PASS (no finding) | No cap answered "no set" where my exact search found one. The spec example, chains, fleets (empty or full as constructed) and W=50 samples all agree. None of my timing findings is a hand-built NP-hard encoding: families (2) and (3) are named in AC-3.16b. |
+| AC-3.18 | **FAIL** | Requests in flight behind a family (2) or (3) plan wait 42 to 44.5 s. |
+
+Verdict under the RULING: **VERIFY FAIL** on AC-3.16b and AC-3.18. AC-3.16a passes.

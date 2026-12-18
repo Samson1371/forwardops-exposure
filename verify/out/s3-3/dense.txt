@@ -1,0 +1,60 @@
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+healthy after .959159452 s
+weighted dense 300 x 30 packages, 100 versions, 10 reqs W=5, 600 advisories, seed 1: setup done, 132574 open exposures
+  FAIL AC-3.16b weighted dense 300 x 30 packages, 100 versions, 10 reqs W=5, 600 advisories, seed 1, slots 1000: POST /plans 7109 ms | expected < 1000 ms | got 7109 ms
+weighted dense 300 x 30 packages, 100 versions, 10 reqs W=5, 600 advisories, seed 1, slots 1000: 201, 0 upgrades, 0 slots used, 7109 ms, rule3 0 rule4 0 notes 20
+  FAIL AC-3.16b weighted dense 300 x 30 packages, 100 versions, 10 reqs W=5, 600 advisories, seed 1, slots 30: POST /plans 7288 ms | expected < 1000 ms | got 7288 ms
+weighted dense 300 x 30 packages, 100 versions, 10 reqs W=5, 600 advisories, seed 1, slots 30: 201, 0 upgrades, 0 slots used, 7288 ms, rule3 0 rule4 0 notes 20
+  FAIL AC-3.16b weighted dense 300 x 30 packages, 100 versions, 10 reqs W=5, 600 advisories, seed 1, slots 5: POST /plans 6395 ms | expected < 1000 ms | got 6395 ms
+weighted dense 300 x 30 packages, 100 versions, 10 reqs W=5, 600 advisories, seed 1, slots 5: 201, 0 upgrades, 0 slots used, 6395 ms, rule3 0 rule4 0 notes 20
+weighted dense 300 x 30 packages, 100 versions, 10 reqs W=20, 600 advisories, seed 1: setup done, 138229 open exposures
+  FAIL AC-3.16b weighted dense 300 x 30 packages, 100 versions, 10 reqs W=20, 600 advisories, seed 1, slots 1000: POST /plans 39642 ms | expected < 1000 ms | got 39642 ms
+weighted dense 300 x 30 packages, 100 versions, 10 reqs W=20, 600 advisories, seed 1, slots 1000: 201, 0 upgrades, 0 slots used, 39642 ms, rule3 0 rule4 0 notes 20
+  FAIL AC-3.16b weighted dense 300 x 30 packages, 100 versions, 10 reqs W=20, 600 advisories, seed 1, slots 30: POST /plans 37494 ms | expected < 1000 ms | got 37494 ms
+weighted dense 300 x 30 packages, 100 versions, 10 reqs W=20, 600 advisories, seed 1, slots 30: 201, 0 upgrades, 0 slots used, 37494 ms, rule3 0 rule4 0 notes 20
+  FAIL AC-3.16b weighted dense 300 x 30 packages, 100 versions, 10 reqs W=20, 600 advisories, seed 1, slots 5: POST /plans 41072 ms | expected < 1000 ms | got 41072 ms
+weighted dense 300 x 30 packages, 100 versions, 10 reqs W=20, 600 advisories, seed 1, slots 5: 201, 0 upgrades, 0 slots used, 41072 ms, rule3 0 rule4 0 notes 20
+weighted dense 300 x 30 packages, 100 versions, 10 reqs W=50, 600 advisories, seed 1: setup done, 139604 open exposures
+  FAIL AC-3.16b weighted dense 300 x 30 packages, 100 versions, 10 reqs W=50, 600 advisories, seed 1, slots 1000: POST /plans 20263 ms | expected < 1000 ms | got 20263 ms
+weighted dense 300 x 30 packages, 100 versions, 10 reqs W=50, 600 advisories, seed 1, slots 1000: 201, 8881 upgrades, 212 slots used, 20263 ms, rule3 0 rule4 0 notes 0
+  FAIL AC-3.16b weighted dense 300 x 30 packages, 100 versions, 10 reqs W=50, 600 advisories, seed 1, slots 30: POST /plans 3054 ms | expected < 1000 ms | got 3054 ms
+weighted dense 300 x 30 packages, 100 versions, 10 reqs W=50, 600 advisories, seed 1, slots 30: 201, 51 upgrades, 30 slots used, 3054 ms, rule3 0 rule4 0 notes 0
+  FAIL AC-3.16b weighted dense 300 x 30 packages, 100 versions, 10 reqs W=50, 600 advisories, seed 1, slots 5: POST /plans 3193 ms | expected < 1000 ms | got 3193 ms
+weighted dense 300 x 30 packages, 100 versions, 10 reqs W=50, 600 advisories, seed 1, slots 5: 201, 7 upgrades, 5 slots used, 3193 ms, rule3 0 rule4 0 notes 0
+rows {'PASS': 27, 'FAIL': 9, 'NOTE': 0}
+dense weighted exit 1
+weighted dense 300 x 30 packages, 100 versions, 10 reqs W=20, 600 advisories, seed 1: setup done, 138229 open exposures
+  FAIL AC-3.18  weighted dense 300 x 30 packages, 100 versions, 10 reqs W=20, 600 advisories, seed 1, slots 1000: 1 plan + 49 reads in flight, every request 2xx within 1 s | expected all < 1000 ms | got 49 of 50 >= 1 s, max [('GET /summary', 42192)], statuses [200, 201]
+weighted dense 300 x 30 packages, 100 versions, 10 reqs W=20, 600 advisories, seed 1, slots 1000: 1 plan + 49 reads in flight: 49 of 50 took >= 1 s; max [('GET /summary', 42192), ('GET /exposures', 42162), ('GET /summary', 42160)]
+rows {'PASS': 0, 'FAIL': 1, 'NOTE': 0}
+dense conc weighted exit 1
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+healthy after .929787281 s
+baseline dense 300 x 30 packages, 100 versions, 10 reqs W=5, 600 advisories, seed 1: setup done, 132574 open exposures
+  FAIL AC-3.16b baseline dense 300 x 30 packages, 100 versions, 10 reqs W=5, 600 advisories, seed 1, slots 1000: POST /plans 7984 ms | expected < 1000 ms | got 7984 ms
+baseline dense 300 x 30 packages, 100 versions, 10 reqs W=5, 600 advisories, seed 1, slots 1000: 201, 0 upgrades, 0 slots used, 7984 ms, rule3 0 rule4 0 notes 20
+  FAIL AC-3.16b baseline dense 300 x 30 packages, 100 versions, 10 reqs W=5, 600 advisories, seed 1, slots 30: POST /plans 7413 ms | expected < 1000 ms | got 7413 ms
+baseline dense 300 x 30 packages, 100 versions, 10 reqs W=5, 600 advisories, seed 1, slots 30: 201, 0 upgrades, 0 slots used, 7413 ms, rule3 0 rule4 0 notes 20
+  FAIL AC-3.16b baseline dense 300 x 30 packages, 100 versions, 10 reqs W=5, 600 advisories, seed 1, slots 5: POST /plans 9565 ms | expected < 1000 ms | got 9565 ms
+baseline dense 300 x 30 packages, 100 versions, 10 reqs W=5, 600 advisories, seed 1, slots 5: 201, 0 upgrades, 0 slots used, 9565 ms, rule3 0 rule4 0 notes 20
+baseline dense 300 x 30 packages, 100 versions, 10 reqs W=20, 600 advisories, seed 1: setup done, 138229 open exposures
+  FAIL AC-3.16b baseline dense 300 x 30 packages, 100 versions, 10 reqs W=20, 600 advisories, seed 1, slots 1000: POST /plans 42268 ms | expected < 1000 ms | got 42268 ms
+baseline dense 300 x 30 packages, 100 versions, 10 reqs W=20, 600 advisories, seed 1, slots 1000: 201, 0 upgrades, 0 slots used, 42268 ms, rule3 0 rule4 0 notes 20
+  FAIL AC-3.16b baseline dense 300 x 30 packages, 100 versions, 10 reqs W=20, 600 advisories, seed 1, slots 30: POST /plans 38326 ms | expected < 1000 ms | got 38326 ms
+baseline dense 300 x 30 packages, 100 versions, 10 reqs W=20, 600 advisories, seed 1, slots 30: 201, 0 upgrades, 0 slots used, 38326 ms, rule3 0 rule4 0 notes 20
+  FAIL AC-3.16b baseline dense 300 x 30 packages, 100 versions, 10 reqs W=20, 600 advisories, seed 1, slots 5: POST /plans 50015 ms | expected < 1000 ms | got 50015 ms
+baseline dense 300 x 30 packages, 100 versions, 10 reqs W=20, 600 advisories, seed 1, slots 5: 201, 0 upgrades, 0 slots used, 50015 ms, rule3 0 rule4 0 notes 20
+baseline dense 300 x 30 packages, 100 versions, 10 reqs W=50, 600 advisories, seed 1: setup done, 139604 open exposures
+  FAIL AC-3.16b baseline dense 300 x 30 packages, 100 versions, 10 reqs W=50, 600 advisories, seed 1, slots 1000 | expected 201 < 1000 ms | got 0 transport error: TimeoutError('timed out') 600100 ms
+baseline dense 300 x 30 packages, 100 versions, 10 reqs W=50, 600 advisories, seed 1, slots 1000: 0 transport error: TimeoutError('timed out') 600100 ms
+  FAIL AC-3.16b baseline dense 300 x 30 packages, 100 versions, 10 reqs W=50, 600 advisories, seed 1, slots 30 | expected 201 < 1000 ms | got 0 transport error: TimeoutError('timed out') 600101 ms
+baseline dense 300 x 30 packages, 100 versions, 10 reqs W=50, 600 advisories, seed 1, slots 30: 0 transport error: TimeoutError('timed out') 600101 ms
+baseline dense 300 x 30 packages, 100 versions, 10 reqs W=20, 600 advisories, seed 1: setup done, 138229 open exposures
+baseline dense 300 x 30 packages, 100 versions, 10 reqs W=20, 600 advisories, seed 1, slots 1000: 1 plan + 49 reads in flight: 50 of 50 took >= 1 s; max [('GET /summary', 43979), ('GET /summary', 43959), ('GET /exposures', 43959)]
+rows {'PASS': 0, 'FAIL': 1, 'NOTE': 0}
