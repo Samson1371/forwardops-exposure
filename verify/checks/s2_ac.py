@@ -1386,7 +1386,11 @@ def main():
     ap.add_argument("--steps", type=int, default=300)
     ap.add_argument("--fuzz", type=int, default=150)
     ap.add_argument("--out")
+    ap.add_argument("--stage3-compat", action="store_true",
+                    help="run the stage-2 checks against a stage-3 service (ignore via and requires: [])")
     a = ap.parse_args()
+    if a.stage3_compat:
+        s1lib.STRIP_S3 = True
     c = Client(a.base)
     if c.health_wait(60) is None:
         print("service not healthy at", a.base)

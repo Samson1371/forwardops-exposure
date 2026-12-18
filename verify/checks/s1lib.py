@@ -24,6 +24,19 @@ NO = object()
 # The raw text (R.text) is kept as the service sent it.
 STRIP_PLAIN_ECO = False
 
+# Stage-3 compatibility (set by --stage3-compat): parsed bodies drop "via" (every exposure gains it) and
+# "requires": [] (every release record shows it), so stage-1/2 expectations apply to a stage-3 service.
+# s3_ac.py checks both fields itself. The raw text (R.text) is kept as the service sent it.
+STRIP_S3 = False
+
+
+def strip_s3(o):
+    if isinstance(o, dict):
+        return {k: strip_s3(v) for k, v in o.items() if not (k == "via" or (k == "requires" and v == []))}
+    if isinstance(o, list):
+        return [strip_s3(v) for v in o]
+    return o
+
 
 def strip_plain_eco(o):
     if isinstance(o, dict):
@@ -114,6 +127,8 @@ class Client:
             b = None
         if STRIP_PLAIN_ECO and b is not None:
             b = strip_plain_eco(b)
+        if STRIP_S3 and b is not None:
+            b = strip_s3(b)
         with self.lock:
             self.lat.setdefault(endpoint_of(method, path), []).append(ms)
         return R(status, b, text, ms, method, path)

@@ -1845,10 +1845,15 @@ def main():
     ap.add_argument("--out")
     ap.add_argument("--stage2-compat", action="store_true",
                     help="run the stage-1 checks against a stage-2 service (ignore ecosystem: plain)")
+    ap.add_argument("--stage3-compat", action="store_true",
+                    help="also ignore via and requires: [] (stage-3 service)")
     a = ap.parse_args()
     if a.stage2_compat:
         import s1lib
         s1lib.STRIP_PLAIN_ECO = True
+    if a.stage3_compat:
+        import s1lib
+        s1lib.STRIP_S3 = True
     c = Client(a.base)
     if c.health_wait(60) is None:
         print("service not healthy at", a.base)
