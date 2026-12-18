@@ -1,7 +1,7 @@
 # STATUS.md
 Owner: Lead. Updated after every report.
 Started: 2026-12-16 22:38 UTC (stage 1 job); stage 2 job 2026-12-17 04:32 UTC; stage 3 job 2026-12-18 04:17 UTC   Deadline: none given
-Now: stage 3 attempt 3: waiting on Verifier and Reviewer at 1bea43c.
+Now: stage 3 attempt 3: Reviewer CHANGES (R3, third strike on AC-3.16); AC-3.16 re-planned into 3.16a/b/c (4549611), RULING sent 11:25; waiting on Verifier; Developer started on R3.
 
 ## Stages
 | Stage | State | Opened (UTC) | Passed (UTC) | Pass commit | Tag |
@@ -14,7 +14,7 @@ Now: stage 3 attempt 3: waiting on Verifier and Reviewer at 1bea43c.
 | AC | State | Commit | Evidence |
 |---|---|---|---|
 | AC-3.1 .. AC-3.15, 3.17 | pass | 3d91c03 | verify/VERIFY-3-1.md, review/REVIEW-3-1.md |
-| AC-3.16, AC-3.18 | checking (failed x2: 3d91c03: R1 chain + scan/export edge; fce812f: R2 chain with many versions, plan 1,147 ms) | 1bea43c | verify/VERIFY-3-1.md, review/REVIEW-3-1.md |
+| AC-3.16 (replaced by 3.16a/b/c), AC-3.18 | fail x3 (R3 at 1bea43c; earlier: 3d91c03: R1 chain + scan/export edge; fce812f: R2 chain with many versions, plan 1,147 ms) | 1bea43c | verify/VERIFY-3-1.md, review/REVIEW-3-1.md |
 | Carried stage-1/2 ACs | pass | 3d91c03 | verify/VERIFY-3-1.md (s1 830, s2 569, dash 33) |
 | OBJ-3.1 | pass (seeds 1-3 x 3 profiles: mean 65.9, min 50.0, no WorldError) | 3d91c03 | verify/VERIFY-3-1.md |
 
@@ -29,12 +29,13 @@ Now: stage 3 attempt 3: waiting on Verifier and Reviewer at 1bea43c.
 | 2 | 2 | aee8174 | PASS (8/8+12/12 isolated; AC-2.29 fixed; verify/VERIFY-2-2.md @ 898a6b7) | OK (R1 fixed; review/REVIEW-2-2.md @ 394bb9e) |
 | 3 | 1 | 3d91c03 (d945085 + test only) | FAIL (AC-3.16: 1 of 3 full-volume runs, scan 1,568 ms, export 1,043 ms; all else PASS: isolated 8/8, 12/12, 6/6 claimed 3; OBJ mean 65.9 min 50.0; verify/VERIFY-3-1.md @ 2e22007) | CHANGES (R1 rule-4 search exponential on a 30-package requirement chain: N=18 5.2 s weighted, 26.5 s baseline; AC-3.16, AC-3.18; review/REVIEW-3-1.md @ 80cb850) |
 | 3 | 2 | fce812f | FAIL (AC-3.16 chain with V newer versions: 1 dep V=99 2.7-3.3 s, 300 deps V=10 22-23 s; 1 full-volume plan 1,147 ms; AC-3.18 49-50/50 reads >1 s behind a chain plan; all else PASS, isolated 8/12/6 claimed 3, OBJ mean 65.9; verify/VERIFY-3-2.md @ b099da2) | CHANGES (R1 fixed; R2 narrowing starts at level 3, chain with V newer versions ~V^3 branches: 1 dep V=99 3.6-4.6 s, 300 deps V=10 ~22 s; AC-3.16, AC-3.18; review/REVIEW-3-2.md @ 092fc52) |
-| 3 | 3 | 1bea43c | pending | pending |
+| 3 | 3 | 1bea43c | pending | CHANGES (R2 fixed; R3 dense random graphs 300 deps x 30 pkgs x 100 versions, 10 reqs: W=5 6 s, W=20 41-48 s, linear in deployments; AC-3.16; review/REVIEW-3-3.md @ de2f732) |
 
 ## Open orders
 | To | What | Commit | Sent (UTC) | Chased |
 |---|---|---|---|---|
 | Reviewer, Verifier | CHECK stage 3 attempt 3 | 1bea43c | 2026-12-18 11:06 | |
+| Developer | R3 advance notice in RULING (fresh BUILD after Verifier verdict) | 1bea43c | 2026-12-18 11:25 | |
 
 Closed stage 3 orders: FIX 2 (sent 09:28, READY 11:05 at 1bea43c: npm test 89/89, fast check claimed stage 3, chain fleets ≤ 250 ms, full-volume plans max 684 ms). CHECK 2 (sent 07:31; REVIEW CHANGES 07:46, VERIFY FAIL 09:27). FIX 1 (sent 07:03, READY 07:30 at fce812f: npm test 78/78, fast check claimed stage 3, full-volume load 30/30 max scan 646 ms, export 163 ms). CHECK 1 (sent 05:30, amended 05:31 to 3d91c03; REVIEW CHANGES 05:34, VERIFY FAIL 07:02). BUILD (sent 04:22, READY 05:29 at d945085: fast check 8/8, 12/12, 6/6, claimed stage 3; npm test 69/69). PREP Reviewer (sent 04:22, DONE 04:26 at ecd8f35 review/CHECKLIST-3.md; no AC objections; risk points forwarded to Developer as BUILD addendum). PREP Verifier (sent 04:22, DONE 05:17 at d5dbe4e; question on A24 answered by RULING 05:18, PLAN.md 0c82279).
 Closed earlier orders: stages 1 and 2, all answered within 20 min.
@@ -50,4 +51,4 @@ Stage 2 (stage-2/ frozen):
 - V-2-1/2-2: repository check reports "stage-2/ has no room-2.json" (the human adds it after the run).
 - Environment: isolated builds in WSL failed with "error getting credentials" for node:22-alpine until the image was pulled locally (Docker credsStore desktop.exe).
 
-Stage 3: R-3-2 N2 search memo lives one search/plan (add comment); N3 export ledger keeps a second ~18 MB text copy (add comment). R-3-1 (closed in fce812f): N1 no as_of test of via after a later graph-changing scan; N2 state.js:207 shared exposure object needs a comment; N3 baseline plans up to 1.2 s on dense graphs (comparator, no stated limit); N4 as_of accepts leading zeros and up to 15 digits (consistent with A19). Stage-2 N2 fixed in stage 3 (dashboard cards at 390 px).
+Stage 3: R-3-3 N1 add comment that warm-up (server.js:118) runs before the real journal loads. R-3-2 (closed in 1bea43c): N2 search memo lives one search/plan (add comment); N3 export ledger keeps a second ~18 MB text copy (add comment). R-3-1 (closed in fce812f): N1 no as_of test of via after a later graph-changing scan; N2 state.js:207 shared exposure object needs a comment; N3 baseline plans up to 1.2 s on dense graphs (comparator, no stated limit); N4 as_of accepts leading zeros and up to 15 digits (consistent with A19). Stage-2 N2 fixed in stage 3 (dashboard cards at 390 px).
