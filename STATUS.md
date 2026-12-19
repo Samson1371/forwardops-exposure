@@ -40,7 +40,7 @@ Now: stage 4 attempt 0: BUILD sent to Developer; PREP sent to Reviewer and Verif
 | To | What | Commit | Sent (UTC) | Chased |
 |---|---|---|---|---|
 | Developer | BUILD stage 4 | base 008b9a9 | 2026-12-19 03:52 | |
-| Reviewer | PREP stage 4 (checklist) | 008b9a9 | 2026-12-19 03:52 | |
+| Reviewer | PREP stage 4: DONE 03:53 at 3db4e78 (review/CHECKLIST-4.md); N1 -> RULING A27 at 73d9e6a | | 2026-12-19 03:52 | closed |
 | Verifier | PREP stage 4 (own checks, s4 load, OBJ rig) | 008b9a9 | 2026-12-19 03:52 | |
 
 Closed stage 3 orders: CHECK 4 (sent 00:44; REVIEW OK 00:59, VERIFY PASS 03:04). BUILD fresh (sent 13:12, resent 23:24; READY 00:40 at 36ecd46: npm test 103/103, fast check claimed stage 3, family (3) W=50 slots 1000 max 912 ms, closing fleets ≤ 634 ms, s3_load plans max 620/623 ms default/baseline). CHECK 3 (sent 11:06; REVIEW CHANGES 11:22, RULING re-plan 11:25, VERIFY FAIL 13:11). FIX 2 (sent 09:28, READY 11:05 at 1bea43c: npm test 89/89, fast check claimed stage 3, chain fleets ≤ 250 ms, full-volume plans max 684 ms). CHECK 2 (sent 07:31; REVIEW CHANGES 07:46, VERIFY FAIL 09:27). FIX 1 (sent 07:03, READY 07:30 at fce812f: npm test 78/78, fast check claimed stage 3, full-volume load 30/30 max scan 646 ms, export 163 ms). CHECK 1 (sent 05:30, amended 05:31 to 3d91c03; REVIEW CHANGES 05:34, VERIFY FAIL 07:02). BUILD (sent 04:22, READY 05:29 at d945085: fast check 8/8, 12/12, 6/6, claimed stage 3; npm test 69/69). PREP Reviewer (sent 04:22, DONE 04:26 at ecd8f35 review/CHECKLIST-3.md; no AC objections; risk points forwarded to Developer as BUILD addendum). PREP Verifier (sent 04:22, DONE 05:17 at d5dbe4e; question on A24 answered by RULING 05:18, PLAN.md 0c82279).
