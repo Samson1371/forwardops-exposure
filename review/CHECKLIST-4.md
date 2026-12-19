@@ -104,8 +104,10 @@ prefix are included even when their `day` ≤ known was below the then-highest.
       refused); every other route keeps `day < highest`. The check lives in `runMutation`
       per route, still after key replay (AC-1.19). Late scan does not raise highest
       (`Math.max`).
-- [ ] After a stage-3 import (and stage-1/2, A27): scan with day < document's highest → 409
-      stale_time, even within 14 days. Floor survives restart and export/import.
+- [ ] After a stage-3 import: scan with day < document's highest → 409 stale_time, even
+      within 14 days. Floor survives restart and export/import. After a stage-1/2 import a
+      late scan before the document's highest is unspecified: accept or 409 are both fine,
+      not a finding (A27 ruling, PLAN.md 73d9e6a).
 - [ ] A late scan between two scans S1 < L < S2 changes the run only on [L, S2); before S1's
       scans and from S2 on unchanged. A late scan with day equal to an existing scan's day is
       after it in moment order (wins that day).
@@ -186,8 +188,9 @@ prefix are included even when their `day` ≤ known was below the then-highest.
 - [ ] Replayed stage-3 POST /advisories after a stage-4 amendment still returns the stored
       first body (published values), not current values.
 - [ ] Floors after a stage-3 import: scan floor and known floor = document's highest; no as_of
-      floor beyond the one the stage-3 document itself carried. After stage-1/2: as_of floor,
-      scan floor, known floor all = document highest (A27). Floors computed during replay so
+      floor beyond the one the stage-3 document itself carried. After stage-1/2: as_of floor =
+      document highest, so known (≥ as_of) is floored too; scan floor either way (A27 ruling
+      73d9e6a). Floors computed during replay so
       they survive restart and a later stage-4 export/import.
 - [ ] Stage-4 round trip keeps amendments, withdrawals, since, acceptances, late-scan history
       and the `known` history: the export preserves acceptance order (journal order), not a
@@ -240,6 +243,8 @@ No AC misreads the spec. Notes for the Lead (non-blocking):
    document records is `409 stale_time`"). A27 extends it to stage-1/2 documents; the
    `known` floor is implied there by AC-3.13's `as_of` floor (known ≥ as_of ≥ floor), the
    scan floor is an assumption. I will not block on either reading.
+   Lead ruling (PLAN.md 73d9e6a): A27 rewritten; for stage-1/2 documents either answer to a
+   late scan before the document's highest day is acceptable and not a finding.
 2. AC-4.14's "before it first accepted a request with a `day` greater than `known`" makes the
    view an acceptance-order prefix (every non-scan request has day ≥ highest). I review the
    implementation against that equivalence.
