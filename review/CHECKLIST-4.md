@@ -120,8 +120,11 @@ prefix are included even when their `day` ≤ known was below the then-highest.
 - [ ] `last_scan_day` = max scan day; `packages` now = moment-latest scan; the late scan's own
       200 body shows the deployment now (not the late scan's packages).
 - [ ] `GET /deployments/{id}?as_of=d` uses the moment-latest scan with day ≤ d (AC-3.11 ext.).
-- [ ] A28: release lookup (`findRelease`) for `requires`/`via` uses the releases known when the
-      late scan arrives; replay in acceptance order reproduces the same.
+- [ ] A28/A32 (PLAN.md 2377881): a late scan of day d may name a release accepted with a later
+      `day`; reads of day d (now view of that day, `as_of`, and `known` once the scan counts)
+      build `via` and rule 3 from that release's `requires` as released. Release lookup
+      (`findRelease`) is by version, not filtered by release day; replay in acceptance order
+      reproduces the same.
 - [ ] Planner caches keyed on a deployment's graph/packages (`keptRequirements` graphs,
       `policy.js:271`) are invalidated when a late scan changes packages **now** and not
       corrupted when it does not.
