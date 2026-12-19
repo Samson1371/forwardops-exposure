@@ -1,7 +1,7 @@
 # STATUS.md
 Owner: Lead. Updated after every report.
-Started: 2026-12-16 22:38 UTC (stage 1 job); stage 2 job 2026-12-17 04:32 UTC; stage 3 job 2026-12-18 04:17 UTC   Deadline: none given
-Now: stage 3 passed at 36ecd46 (2026-12-19 03:04 UTC), tag stage-3-pass pushed; folder stage-3/ frozen. Job complete (stage 3 of 4 only).
+Started: 2026-12-16 22:38 UTC (stage 1 job); stage 2 job 2026-12-17 04:32 UTC; stage 3 job 2026-12-18 04:17 UTC; stage 4 job 2026-12-19 03:46 UTC   Deadline: none given
+Now: stage 4 attempt 0: BUILD sent to Developer; PREP sent to Reviewer and Verifier. Tuning rounds used: 0 of 3.
 
 ## Stages
 | Stage | State | Opened (UTC) | Passed (UTC) | Pass commit | Tag |
@@ -9,16 +9,20 @@ Now: stage 3 passed at 36ecd46 (2026-12-19 03:04 UTC), tag stage-3-pass pushed; 
 | 1 | passed, folder frozen | 2026-12-16 22:38 | 2026-12-17 00:26 | c53f4fc | stage-1-pass (pushed) |
 | 2 | passed, folder frozen | 2026-12-17 04:32 | 2026-12-17 06:10 | aee8174 | stage-2-pass (pushed) |
 | 3 | passed, folder frozen | 2026-12-18 04:17 | 2026-12-19 03:04 | 36ecd46 | stage-3-pass (pushed) |
+| 4 | building | 2026-12-19 03:46 | | | |
 
 ## Acceptance criteria (current stage)
 | AC | State | Commit | Evidence |
 |---|---|---|---|
-| AC-3.1 .. AC-3.15, 3.17 | pass | 36ecd46 (also 3d91c03) | verify/VERIFY-3-4.md; verify/VERIFY-3-1.md, review/REVIEW-3-1.md |
-| AC-3.16a/b/c, AC-3.18 | pass at 36ecd46 (verify/VERIFY-3-4.md: plans max 883 ms, non-plan max 918 ms, 0 of 50 in flight at or over 1 s). Earlier: fail x3 (R3 at 1bea43c; earlier: 3d91c03: R1 chain + scan/export edge; fce812f: R2 chain with many versions, plan 1,147 ms) | 36ecd46 | verify/VERIFY-3-1.md, review/REVIEW-3-1.md |
-| Carried stage-1/2 ACs | pass | 36ecd46 | verify/VERIFY-3-4.md (s1 830, s2 569, dash 33) |
-| OBJ-3.1 | pass (9 world_3 quarters: mean 65.9, min 50.0, no WorldError) | 36ecd46 | verify/VERIFY-3-4.md |
+| AC-4.1 .. AC-4.24 | building | | |
+| Carried stage-1/2/3 ACs | building | | |
+| OBJ-4.1 | not measured | | |
 
-(Stage 1: AC-1.1..AC-1.39 and OBJ-1.1 pass at c53f4fc. Stage 2: AC-2.1..AC-2.38 and OBJ-2.1 pass at aee8174.)
+(Stage 1: AC-1.1..AC-1.39, OBJ-1.1 pass at c53f4fc. Stage 2: AC-2.1..AC-2.38, OBJ-2.1 pass at aee8174. Stage 3: AC-3.1..AC-3.18, OBJ-3.1 pass at 36ecd46, verify/VERIFY-3-4.md.)
+
+## Tuning rounds (stage 4, max 3)
+| Round | Commit | Seeds tuned on | Fresh seeds | Score per profile | Checks still pass |
+|---|---|---|---|---|---|
 
 ## Check rounds
 | Stage | Attempt | Commit | Verifier | Reviewer |
@@ -35,7 +39,9 @@ Now: stage 3 passed at 36ecd46 (2026-12-19 03:04 UTC), tag stage-3-pass pushed; 
 ## Open orders
 | To | What | Commit | Sent (UTC) | Chased |
 |---|---|---|---|---|
-| none | | | | |
+| Developer | BUILD stage 4 | base 008b9a9 | 2026-12-19 03:52 | |
+| Reviewer | PREP stage 4 (checklist) | 008b9a9 | 2026-12-19 03:52 | |
+| Verifier | PREP stage 4 (own checks, s4 load, OBJ rig) | 008b9a9 | 2026-12-19 03:52 | |
 
 Closed stage 3 orders: CHECK 4 (sent 00:44; REVIEW OK 00:59, VERIFY PASS 03:04). BUILD fresh (sent 13:12, resent 23:24; READY 00:40 at 36ecd46: npm test 103/103, fast check claimed stage 3, family (3) W=50 slots 1000 max 912 ms, closing fleets ≤ 634 ms, s3_load plans max 620/623 ms default/baseline). CHECK 3 (sent 11:06; REVIEW CHANGES 11:22, RULING re-plan 11:25, VERIFY FAIL 13:11). FIX 2 (sent 09:28, READY 11:05 at 1bea43c: npm test 89/89, fast check claimed stage 3, chain fleets ≤ 250 ms, full-volume plans max 684 ms). CHECK 2 (sent 07:31; REVIEW CHANGES 07:46, VERIFY FAIL 09:27). FIX 1 (sent 07:03, READY 07:30 at fce812f: npm test 78/78, fast check claimed stage 3, full-volume load 30/30 max scan 646 ms, export 163 ms). CHECK 1 (sent 05:30, amended 05:31 to 3d91c03; REVIEW CHANGES 05:34, VERIFY FAIL 07:02). BUILD (sent 04:22, READY 05:29 at d945085: fast check 8/8, 12/12, 6/6, claimed stage 3; npm test 69/69). PREP Reviewer (sent 04:22, DONE 04:26 at ecd8f35 review/CHECKLIST-3.md; no AC objections; risk points forwarded to Developer as BUILD addendum). PREP Verifier (sent 04:22, DONE 05:17 at d5dbe4e; question on A24 answered by RULING 05:18, PLAN.md 0c82279).
 Closed earlier orders: stages 1 and 2, all answered within 20 min.
