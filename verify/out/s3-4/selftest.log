@@ -1,0 +1,17 @@
+PASS spec example, 3 slots: the one closing set
+PASS spec example, 2 slots: no set
+PASS spec example: via of libz
+PASS libz 2.0.0 with worker 2.0.0 breaks rule 3
+PASS good plan, 3 slots: no violation
+PASS empty plan, 3 slots: rule 4
+PASS empty plan, 2 slots: legal
+PASS bad plan: rule 3
+PASS start policy, 3 slots
+PASS start policy, 2 slots: empty
+PASS cycle: via []
+PASS cycle + top c
+PASS as_of 4 shows the exposure opened day 3
+PASS as_of 5 shows none
+PASS as_of 8 shows the reopened one
+SKIP via cross-check (S3_TESTS not set)
+selftest PASS

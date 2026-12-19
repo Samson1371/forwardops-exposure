@@ -1,0 +1,8 @@
+setup done: 35405 open exposures, 8s
+day 45: 16227 open, plans 43, viol 0, model diffs 0, as_of reads 378, 220s
+day 90: 14579 open, plans 88, viol 0, model diffs 0, as_of reads 756, 592s
+day 135: 13714 open, plans 133, viol 0, model diffs 0, as_of reads 1134, 939s
+day 179: 13220 open, plans 177, viol 0, model diffs 0, as_of reads 1470, 1386s
+
+rows {'PASS': 30, 'FAIL': 0, 'NOTE': 0}  slow endpoints []  total 1419s
+vs3 263MiB / 3GiB

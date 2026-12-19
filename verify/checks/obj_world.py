@@ -17,13 +17,38 @@ import sys
 import time
 
 
-def play(world, url, seed, stage, profile=None):
+TIMES = {}   # label -> {endpoint: [seconds]}: every request the world makes (wrapping Http._timed, no change)
+
+
+def timed_http(world, url, label):
+    class TimedHttp(world.Http):
+        def _timed(self, method, path, **kwargs):
+            t = time.monotonic()
+            try:
+                return super()._timed(method, path, **kwargs)
+            finally:
+                ep = method + " " + ("/plans" if path.startswith("/plans") else
+                                     "/deployments/{id}/scans" if path.endswith("/scans") else path.split("?")[0])
+                TIMES.setdefault(label, {}).setdefault(ep, []).append(time.monotonic() - t)
+    return TimedHttp(url)
+
+
+def play(world, url, seed, stage, profile=None, label=None):
     q = world.make_quarter(seed) if profile is None else world.make_quarter(seed, profile=profile)
-    w = world.World(q, world.Http(url), stage)
+    w = world.World(q, timed_http(world, url, label) if label else world.Http(url), stage)
     t0 = time.time()
     res = w.play()
     world.audit(w)
     return res.loss, time.time() - t0
+
+
+def time_report():
+    print("\n| service | endpoint | n | median ms | p95 ms | max ms |\n|---|---|---|---|---|---|")
+    for label in sorted(TIMES):
+        for ep, v in sorted(TIMES[label].items()):
+            v = sorted(v)
+            print(f"| {label} | {ep} | {len(v)} | {statistics.median(v) * 1000:.1f} | "
+                  f"{v[min(len(v) - 1, int(len(v) * 0.95))] * 1000:.1f} | {v[-1] * 1000:.1f} |")
 
 
 def main():
@@ -35,6 +60,7 @@ def main():
     ap.add_argument("--mine", required=True)
     ap.add_argument("--seeds", default="1,2,3,4,5")
     ap.add_argument("--profiles", default="", help="comma list, e.g. standard,shared,staggered (world_3)")
+    ap.add_argument("--times", action="store_true", help="record and print per-endpoint request times")
     a = ap.parse_args()
     sys.path.insert(0, a.tests)
     world = importlib.import_module(a.world)
@@ -45,12 +71,12 @@ def main():
     for s, prof in [(int(x), p) for p in profiles for x in a.seeds.split(",")]:
         note = ""
         try:
-            start, ts = play(world, a.start, s, a.stage, prof)
+            start, ts = play(world, a.start, s, a.stage, prof, label="start policy" if a.times else None)
         except Exception as e:  # the baseline itself failing is reported, not scored
             print(f"| {s} | {prof} | error | | | start policy: {type(e).__name__}: {str(e)[:200]} |", flush=True)
             continue
         try:
-            mine, tm = play(world, a.mine, s, a.stage, prof)
+            mine, tm = play(world, a.mine, s, a.stage, prof, label="service (default)" if a.times else None)
             sc = held.quarter_score(mine, start)
             note = f"{ts:.0f}s / {tm:.0f}s"
         except Exception as e:
@@ -61,6 +87,8 @@ def main():
     if scores:
         print(f"\nmean score {statistics.mean(scores):.1f} over {len(scores)} seeds, "
               f"min {min(scores)}, zero-score seeds {sum(1 for x in scores if x == 0)}")
+    if a.times:
+        time_report()
 
 
 if __name__ == "__main__":

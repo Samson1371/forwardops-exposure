@@ -23,4 +23,4 @@ bash $C/svc.sh start "$IMG" vo3 8080 | grep -v '^curl' || exit 1
 bash $C/svc.sh start "$IMG" vo3s 8081 -e "$POLICY_ENV" | grep -v '^curl' || exit 1
 docker inspect -f '{{.Config.Env}}' vo3s
 $PY $C/obj_world.py --tests "$TESTS" --world world_3 --stage 3 --start http://127.0.0.1:8081 \
-    --mine http://127.0.0.1:8080 --seeds "$SEEDS" --profiles "$PROFILES"
+    --mine http://127.0.0.1:8080 --seeds "$SEEDS" --profiles "$PROFILES" --times

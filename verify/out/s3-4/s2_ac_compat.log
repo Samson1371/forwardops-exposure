@@ -1,0 +1,55 @@
+== eco
+  NOTE AC-2.5   repeated ecosystem parameter (not specified) | expected  | got 200 {"exposures":[{"deployment_id":"d01","advisory_id":"A10","ecosystem":"wren","package":"ssl","version":"1.0.2-x-y.a1"
+   0.6s
+== vvalid
+   1.2s
+== vorder
+   4.6s
+== text
+   0.1s
+== slots
+  NOTE AC-2.17  slots 1: heron upgrades chosen | expected  | got 8 upgrades, heron versions ['2.1']
+   2.3s
+== yank
+   0.5s
+== freeze
+   0.4s
+== model
+   23.2s
+== import1
+   0.8s
+== export2
+   0.7s
+== restart
+   9.2s
+== conc
+   2.5s
+
+== verdict per AC
+AC-2.1    PASS
+AC-2.2    PASS
+AC-2.3    PASS
+AC-2.4    PASS
+AC-2.5    PASS
+AC-2.6    PASS
+AC-2.7    PASS
+AC-2.9    PASS
+AC-2.11   PASS
+AC-2.13   PASS
+AC-2.14   PASS
+AC-2.15   PASS
+AC-2.16   PASS
+AC-2.17   PASS
+AC-2.18   PASS
+AC-2.19   PASS
+AC-2.20   PASS
+AC-2.21   PASS
+AC-2.22   PASS
+AC-2.23   PASS
+AC-2.24   PASS
+AC-2.25   PASS
+AC-2.26   PASS
+AC-2.37   PASS
+AC-2.38   PASS
+
+rows: {'PASS': 569, 'FAIL': 0, 'NOTE': 2}  time 46s  transport errors: 19
