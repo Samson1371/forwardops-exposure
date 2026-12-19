@@ -1,22 +1,22 @@
 # STATUS.md
 Owner: Lead. Updated after every report.
 Started: 2026-12-16 22:38 UTC (stage 1 job); stage 2 job 2026-12-17 04:32 UTC; stage 3 job 2026-12-18 04:17 UTC   Deadline: none given
-Now: stage 3 attempt 4: REVIEW OK at 36ecd46 (00:59 UTC); waiting on Verifier (CHECK sent 00:44 UTC; Developer holding commits).
+Now: stage 3 passed at 36ecd46 (2026-12-19 03:04 UTC), tag stage-3-pass pushed; folder stage-3/ frozen. Job complete (stage 3 of 4 only).
 
 ## Stages
 | Stage | State | Opened (UTC) | Passed (UTC) | Pass commit | Tag |
 |---|---|---|---|---|---|
 | 1 | passed, folder frozen | 2026-12-16 22:38 | 2026-12-17 00:26 | c53f4fc | stage-1-pass (pushed) |
 | 2 | passed, folder frozen | 2026-12-17 04:32 | 2026-12-17 06:10 | aee8174 | stage-2-pass (pushed) |
-| 3 | checking | 2026-12-18 04:17 | | | |
+| 3 | passed, folder frozen | 2026-12-18 04:17 | 2026-12-19 03:04 | 36ecd46 | stage-3-pass (pushed) |
 
 ## Acceptance criteria (current stage)
 | AC | State | Commit | Evidence |
 |---|---|---|---|
-| AC-3.1 .. AC-3.15, 3.17 | pass | 3d91c03 | verify/VERIFY-3-1.md, review/REVIEW-3-1.md |
-| AC-3.16 (replaced by 3.16a/b/c), AC-3.18 | fail x3 (R3 at 1bea43c; earlier: 3d91c03: R1 chain + scan/export edge; fce812f: R2 chain with many versions, plan 1,147 ms) | 36ecd46 checking | verify/VERIFY-3-1.md, review/REVIEW-3-1.md |
-| Carried stage-1/2 ACs | pass | 3d91c03 | verify/VERIFY-3-1.md (s1 830, s2 569, dash 33) |
-| OBJ-3.1 | pass (seeds 1-3 x 3 profiles: mean 65.9, min 50.0, no WorldError) | 3d91c03 | verify/VERIFY-3-1.md |
+| AC-3.1 .. AC-3.15, 3.17 | pass | 36ecd46 (also 3d91c03) | verify/VERIFY-3-4.md; verify/VERIFY-3-1.md, review/REVIEW-3-1.md |
+| AC-3.16a/b/c, AC-3.18 | pass at 36ecd46 (verify/VERIFY-3-4.md: plans max 883 ms, non-plan max 918 ms, 0 of 50 in flight at or over 1 s). Earlier: fail x3 (R3 at 1bea43c; earlier: 3d91c03: R1 chain + scan/export edge; fce812f: R2 chain with many versions, plan 1,147 ms) | 36ecd46 | verify/VERIFY-3-1.md, review/REVIEW-3-1.md |
+| Carried stage-1/2 ACs | pass | 36ecd46 | verify/VERIFY-3-4.md (s1 830, s2 569, dash 33) |
+| OBJ-3.1 | pass (9 world_3 quarters: mean 65.9, min 50.0, no WorldError) | 36ecd46 | verify/VERIFY-3-4.md |
 
 (Stage 1: AC-1.1..AC-1.39 and OBJ-1.1 pass at c53f4fc. Stage 2: AC-2.1..AC-2.38 and OBJ-2.1 pass at aee8174.)
 
@@ -30,14 +30,14 @@ Now: stage 3 attempt 4: REVIEW OK at 36ecd46 (00:59 UTC); waiting on Verifier (C
 | 3 | 1 | 3d91c03 (d945085 + test only) | FAIL (AC-3.16: 1 of 3 full-volume runs, scan 1,568 ms, export 1,043 ms; all else PASS: isolated 8/8, 12/12, 6/6 claimed 3; OBJ mean 65.9 min 50.0; verify/VERIFY-3-1.md @ 2e22007) | CHANGES (R1 rule-4 search exponential on a 30-package requirement chain: N=18 5.2 s weighted, 26.5 s baseline; AC-3.16, AC-3.18; review/REVIEW-3-1.md @ 80cb850) |
 | 3 | 2 | fce812f | FAIL (AC-3.16 chain with V newer versions: 1 dep V=99 2.7-3.3 s, 300 deps V=10 22-23 s; 1 full-volume plan 1,147 ms; AC-3.18 49-50/50 reads >1 s behind a chain plan; all else PASS, isolated 8/12/6 claimed 3, OBJ mean 65.9; verify/VERIFY-3-2.md @ b099da2) | CHANGES (R1 fixed; R2 narrowing starts at level 3, chain with V newer versions ~V^3 branches: 1 dep V=99 3.6-4.6 s, 300 deps V=10 ~22 s; AC-3.16, AC-3.18; review/REVIEW-3-2.md @ 092fc52) |
 | 3 | 3 | 1bea43c | FAIL (AC-3.16b family 2 closing chain fleets 300x99 slots 5: 38-45 s; family 3 dense W=5/20/50 default 3.1-41 s (49a8437); AC-3.18 50/50 >1 s behind it; 1 full-volume plan 1,002 ms; all else PASS, isolated 8/12/6 claimed 3, OBJ mean 65.9; verify/VERIFY-3-3.md @ 78e14ff) | CHANGES (R2 fixed; R3 dense random graphs 300 deps x 30 pkgs x 100 versions, 10 reqs: W=5 6 s, W=20 41-48 s, linear in deployments; AC-3.16; review/REVIEW-3-3.md @ de2f732) |
-| 3 | 4 | 36ecd46 | pending | OK (no blocking; rule 4 exact, 53,923 fuzz searches x 5 engines agree with brute force; 236 plans equal a fresh planner's; review/REVIEW-3-4.md @ b2f450c) |
+| 3 | 4 | 36ecd46 | PASS (isolated 8/12/6 claimed 3; s3_ac 499/0; AC-3.16b default plans max 883 ms, W=50 seeds 2-4 842/821/874 ms, closing fleets max 659 ms, starting policy family (1) max 703 ms; AC-3.18 0/50 >= 1 s; OBJ mean 65.9; verify/VERIFY-3-4.md @ e9ffeaf) | OK (no blocking; rule 4 exact, 53,923 fuzz searches x 5 engines agree with brute force; 236 plans equal a fresh planner's; review/REVIEW-3-4.md @ b2f450c) |
 
 ## Open orders
 | To | What | Commit | Sent (UTC) | Chased |
 |---|---|---|---|---|
-| Verifier | CHECK stage 3 attempt 4 (Reviewer answered REVIEW OK 00:59) | 36ecd46 | 2026-12-19 00:44 | |
+| none | | | | |
 
-Closed stage 3 orders: BUILD fresh (sent 13:12, resent 23:24; READY 00:40 at 36ecd46: npm test 103/103, fast check claimed stage 3, family (3) W=50 slots 1000 max 912 ms, closing fleets ≤ 634 ms, s3_load plans max 620/623 ms default/baseline). CHECK 3 (sent 11:06; REVIEW CHANGES 11:22, RULING re-plan 11:25, VERIFY FAIL 13:11). FIX 2 (sent 09:28, READY 11:05 at 1bea43c: npm test 89/89, fast check claimed stage 3, chain fleets ≤ 250 ms, full-volume plans max 684 ms). CHECK 2 (sent 07:31; REVIEW CHANGES 07:46, VERIFY FAIL 09:27). FIX 1 (sent 07:03, READY 07:30 at fce812f: npm test 78/78, fast check claimed stage 3, full-volume load 30/30 max scan 646 ms, export 163 ms). CHECK 1 (sent 05:30, amended 05:31 to 3d91c03; REVIEW CHANGES 05:34, VERIFY FAIL 07:02). BUILD (sent 04:22, READY 05:29 at d945085: fast check 8/8, 12/12, 6/6, claimed stage 3; npm test 69/69). PREP Reviewer (sent 04:22, DONE 04:26 at ecd8f35 review/CHECKLIST-3.md; no AC objections; risk points forwarded to Developer as BUILD addendum). PREP Verifier (sent 04:22, DONE 05:17 at d5dbe4e; question on A24 answered by RULING 05:18, PLAN.md 0c82279).
+Closed stage 3 orders: CHECK 4 (sent 00:44; REVIEW OK 00:59, VERIFY PASS 03:04). BUILD fresh (sent 13:12, resent 23:24; READY 00:40 at 36ecd46: npm test 103/103, fast check claimed stage 3, family (3) W=50 slots 1000 max 912 ms, closing fleets ≤ 634 ms, s3_load plans max 620/623 ms default/baseline). CHECK 3 (sent 11:06; REVIEW CHANGES 11:22, RULING re-plan 11:25, VERIFY FAIL 13:11). FIX 2 (sent 09:28, READY 11:05 at 1bea43c: npm test 89/89, fast check claimed stage 3, chain fleets ≤ 250 ms, full-volume plans max 684 ms). CHECK 2 (sent 07:31; REVIEW CHANGES 07:46, VERIFY FAIL 09:27). FIX 1 (sent 07:03, READY 07:30 at fce812f: npm test 78/78, fast check claimed stage 3, full-volume load 30/30 max scan 646 ms, export 163 ms). CHECK 1 (sent 05:30, amended 05:31 to 3d91c03; REVIEW CHANGES 05:34, VERIFY FAIL 07:02). BUILD (sent 04:22, READY 05:29 at d945085: fast check 8/8, 12/12, 6/6, claimed stage 3; npm test 69/69). PREP Reviewer (sent 04:22, DONE 04:26 at ecd8f35 review/CHECKLIST-3.md; no AC objections; risk points forwarded to Developer as BUILD addendum). PREP Verifier (sent 04:22, DONE 05:17 at d5dbe4e; question on A24 answered by RULING 05:18, PLAN.md 0c82279).
 Closed earlier orders: stages 1 and 2, all answered within 20 min.
 
 ## Non-blocking review notes
@@ -51,4 +51,4 @@ Stage 2 (stage-2/ frozen):
 - V-2-1/2-2: repository check reports "stage-2/ has no room-2.json" (the human adds it after the run).
 - Environment: isolated builds in WSL failed with "error getting credentials" for node:22-alpine until the image was pulled locally (Docker credsStore desktop.exe).
 
-Stage 3: R-3-4 N1 state.js:346 JSDoc for summary() sits above changed(); N2 server.js:81 preparation step() runs from setImmediate outside the request guard, an exception there would stop the process (no within-limit input found that throws); N3 dense family (3) at slots 1000 has little room under 1 s (867-912 ms measured). R-3-3 N1 (closed in 36ecd46) comment that warm-up runs before the real journal loads. R-3-2 (closed in 1bea43c): N2 search memo lives one search/plan (add comment); N3 export ledger keeps a second ~18 MB text copy (add comment). R-3-1 (closed in fce812f): N1 no as_of test of via after a later graph-changing scan; N2 state.js:207 shared exposure object needs a comment; N3 baseline plans up to 1.2 s on dense graphs (comparator, no stated limit); N4 as_of accepts leading zeros and up to 15 digits (consistent with A19). Stage-2 N2 fixed in stage 3 (dashboard cards at 390 px).
+Stage 3: V-3-4 (not findings): closest margins 918 ms POST /releases (starting-policy load), plans 883/874 ms; scans p95 257-393 ms; rule 4 on dense W=5/W=20 not checked by the Verifier's exact search (it hits its cap; every plan there is empty; the Reviewer's fuzz against brute force agrees); starting policy on family (2) closing fleets 2.8-3.5 s at slots 1000/30 (non-blocking under the ruling). R-3-4 N1 state.js:346 JSDoc for summary() sits above changed(); N2 server.js:81 preparation step() runs from setImmediate outside the request guard, an exception there would stop the process (no within-limit input found that throws); N3 dense family (3) at slots 1000 has little room under 1 s (867-912 ms measured). R-3-3 N1 (closed in 36ecd46) comment that warm-up runs before the real journal loads. R-3-2 (closed in 1bea43c): N2 search memo lives one search/plan (add comment); N3 export ledger keeps a second ~18 MB text copy (add comment). R-3-1 (closed in fce812f): N1 no as_of test of via after a later graph-changing scan; N2 state.js:207 shared exposure object needs a comment; N3 baseline plans up to 1.2 s on dense graphs (comparator, no stated limit); N4 as_of accepts leading zeros and up to 15 digits (consistent with A19). Stage-2 N2 fixed in stage 3 (dashboard cards at 390 px).
