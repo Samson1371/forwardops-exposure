@@ -117,7 +117,7 @@ test('advisories: publish, read, exploited, validation (AC-1.15, AC-1.25..1.27)'
     assert.equal(res.status, 201);
     const expected = {
       advisory_id: 'A1', ecosystem: 'plain', package: 'libz', ranges: [{ introduced: '1.0.0', fixed: '1.2.0' }],
-      severity: 75, likelihood: 120, published_day: 3, exploited_day: null,
+      severity: 75, likelihood: 120, published_day: 3, exploited_day: null, amended_day: null, withdrawn_day: null,
     };
     assert.deepEqual(res.body, { advisory: expected });
     assertError(await svc.post('/advisories', T.feed, body), 409, 'already_exists');

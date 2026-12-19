@@ -45,7 +45,7 @@ test('advisories carry their ecosystem; ranges are checked in its order', async 
     assert.equal(res.status, 201);
     assert.deepEqual(res.body.advisory, {
       advisory_id: 'H1', ecosystem: 'heron', package: 'libz', ranges: [{ introduced: '1.0', fixed: '2.0rc1' }],
-      severity: 75, likelihood: 120, published_day: 1, exploited_day: null,
+      severity: 75, likelihood: 120, published_day: 1, exploited_day: null, amended_day: null, withdrawn_day: null,
     });
     assert.deepEqual((await svc.get('/advisories/H1', T.ops)).body.advisory, res.body.advisory);
     const bad = [
@@ -110,7 +110,7 @@ test('scans keep what they wrote; packages order by ecosystem then name; exposur
     assert.deepEqual(all.map((e) => [e.advisory_id, e.ecosystem, e.package, e.version]),
       [['C1', 'crane', 'zed', '0:1.0~rc1-1'], ['H1', 'heron', 'libz', '1.4.0']]);
     assert.deepEqual(Object.keys(all[0]), ['deployment_id', 'advisory_id', 'ecosystem', 'package', 'version',
-      'via', 'opened_day', 'fix_by', 'exploited', 'overdue']);
+      'via', 'opened_day', 'fix_by', 'exploited', 'overdue', 'accepted_until']);
     const heron = (await svc.get('/exposures?ecosystem=heron', T.ops)).body;
     assert.deepEqual(heron.exposures.map((e) => e.advisory_id), ['H1']);
     assert.deepEqual((await svc.get('/exposures?ecosystem=plain', T.ops)).body.exposures, []);

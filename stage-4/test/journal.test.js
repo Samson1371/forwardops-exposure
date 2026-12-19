@@ -88,11 +88,11 @@ test('the export is the JSON document of every entry, before and after an import
     await svc.post('/releases', T.feed, { package: 'p', version: '1.0.0', day: 0 });
     const first = await svc.request('GET', '/_test/export');
     assert.deepEqual(Object.keys(first.body), ['format', 'version', 'entries', 'checksum']);
-    assert.equal(first.body.checksum, checksumOf('exposure-service/export/v3\n', first.body.entries));
+    assert.equal(first.body.checksum, checksumOf('exposure-service/export/v4\n', first.body.entries));
     assert.equal((await svc.request('POST', '/_test/import', { body: first.body })).status, 204);
     await svc.post('/releases', T.feed, { package: 'p', version: '2.0.0', day: 0 });
     const second = (await svc.request('GET', '/_test/export')).body;
     assert.equal(second.entries.length, first.body.entries.length + 1);
-    assert.equal(second.checksum, checksumOf('exposure-service/export/v3\n', second.entries));
+    assert.equal(second.checksum, checksumOf('exposure-service/export/v4\n', second.entries));
   } finally { await svc.stop(); }
 });

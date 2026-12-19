@@ -7,21 +7,27 @@ const v = require('./validate');
 const { ExportLedger, checksumOf } = require('./export-ledger');
 
 const EXPORT_FORMAT = 'exposure-export';
-// Mixed into the export checksum so that only documents this service wrote verify. Version 1
-// documents come from the stage-1 service, version 2 from the stage-2 service.
+// Mixed into the export checksum so that only documents this service wrote verify. Version N
+// documents come from the stage-N service.
 const EXPORT_DOMAINS = {
   1: 'exposure-service/export/v1\n',
   2: 'exposure-service/export/v2\n',
   3: 'exposure-service/export/v3\n',
+  4: 'exposure-service/export/v4\n',
 };
-const EXPORT_VERSION = 3;
+const EXPORT_VERSION = 4;
+const CURRENT_STAGE = 4;
 const MAX_KEY_LENGTH = 200;
 const MAX_REQUIREMENTS = 10;
+// How many days before the highest accepted day a scan may be dated (spec stage 4).
+const LATE_SCAN_DAYS = 14;
 // Fields each earlier stage's responses did not have; a repeat of a request that stage
-// completed answers without them (spec stage 2 and stage 3, "Upgrades").
+// completed answers without them (spec stages 2 to 4, "Upgrades").
+const ADVISORY_REVISIONS = ['amended_day', 'withdrawn_day'];
 const ADDED_SINCE = {
-  1: new Set(['ecosystem', 'requires']),
-  2: new Set(['requires']),
+  1: new Set(['ecosystem', 'requires', ...ADVISORY_REVISIONS]),
+  2: new Set(['requires', ...ADVISORY_REVISIONS]),
+  3: new Set(ADVISORY_REVISIONS),
 };
 
 function respond(status, body) {
@@ -38,6 +44,7 @@ function errorResponse(status, code, message) {
 
 const notFound = (what) => errorResponse(404, 'not_found', `${what} not found`);
 const conflict = (code, message) => errorResponse(409, code, message);
+const withdrawnConflict = () => conflict('withdrawn', 'the advisory is withdrawn');
 
 function callerKind(callerKey) {
   return callerKey.startsWith('team:') ? 'team' : callerKey;
@@ -63,7 +70,8 @@ function earlierStageView(value, removed) {
 function entryStage(entry) {
   if (entry.s1 === true) return 1;
   if (entry.s2 === true) return 2;
-  return 3;
+  if (entry.s3 === true) return 3;
+  return CURRENT_STAGE;
 }
 
 const describePackage = (ecosystem, name) => (ecosystem === 'plain' ? name : `${ecosystem} ${name}`);
@@ -151,6 +159,38 @@ function validateAdvisory(body) {
   v.expectInt(body.likelihood, 'likelihood', 0, 1000);
   v.expectDay(body.day);
   return { ...body, ecosystem, parsedRanges };
+}
+
+/** An amendment: new ranges (in the advisory's ecosystem) and/or a new severity (§7). */
+function validateAmendment(body, state, params) {
+  v.expectObject(body, 'body', ['day'], ['ranges', 'severity']);
+  v.expectDay(body.day);
+  if (body.ranges === undefined && body.severity === undefined) v.fail('an amendment needs ranges or severity');
+  const changes = {};
+  if (body.ranges !== undefined) {
+    const { ecosystem } = state.advisories.get(params.id);
+    changes.parsedRanges = v.expectArray(body.ranges, 'ranges', 1, 10).map((r) => v.expectRange(r, ecosystem));
+    changes.ranges = body.ranges.map((r) => ({ introduced: r.introduced, fixed: r.fixed }));
+  }
+  if (body.severity !== undefined) changes.severity = v.expectInt(body.severity, 'severity', 0, 100);
+  return { ...body, changes };
+}
+
+/** An exploit flag, with `since`: the day exploitation began, 0 to the flag's day. */
+function validateExploited(body) {
+  v.expectObject(body, 'body', ['day'], ['since']);
+  v.expectDay(body.day);
+  if (Object.prototype.hasOwnProperty.call(body, 'since')) v.expectInt(body.since, 'since', 0, body.day);
+  return body;
+}
+
+function validateAcceptance(body) {
+  v.expectObject(body, 'body', ['deployment_id', 'advisory_id', 'until', 'day']);
+  v.expectId(body.deployment_id, 'deployment_id');
+  v.expectId(body.advisory_id, 'advisory_id');
+  v.expectDay(body.day);
+  v.expectInt(body.until, 'until', body.day);
+  return body;
 }
 
 function validateFreeze(body) {
@@ -316,17 +356,61 @@ const MUTATIONS = [
     path: ['advisories', ':id', 'exploited'],
     roles: ['feed'],
     pathCheck: advisoryInPath,
-    validate: validateDayOnly,
+    validate: validateExploited,
     apply(state, params, body) {
-      if (state.advisories.get(params.id).exploited_day !== null) {
+      const advisory = state.advisories.get(params.id);
+      if (advisory.withdrawn) return withdrawnConflict();
+      if (advisory.exploited_day !== null) {
         return conflict('already_exploited', 'the advisory is already flagged exploited');
       }
-      return respond(200, { advisory: state.advisoryView(state.markExploited(params.id, body.day)) });
+      if (body.since !== undefined && body.since < advisory.published_day) {
+        return conflict('before_publication', 'since is before the advisory was published');
+      }
+      return respond(200, { advisory: state.advisoryView(state.markExploited(params.id, body.day, body.since)) });
+    },
+  },
+  {
+    path: ['advisories', ':id', 'amendments'],
+    roles: ['feed'],
+    pathCheck: advisoryInPath,
+    validate: validateAmendment,
+    apply(state, params, body) {
+      if (state.advisories.get(params.id).withdrawn) return withdrawnConflict();
+      return respond(200, { advisory: state.advisoryView(state.amendAdvisory(params.id, body.changes, body.day)) });
+    },
+  },
+  {
+    path: ['advisories', ':id', 'withdrawal'],
+    roles: ['feed'],
+    pathCheck: advisoryInPath,
+    validate: validateDayOnly,
+    apply(state, params, body) {
+      if (state.advisories.get(params.id).withdrawn) return withdrawnConflict();
+      return respond(200, { advisory: state.advisoryView(state.withdrawAdvisory(params.id, body.day)) });
+    },
+  },
+  {
+    path: ['acceptances'],
+    roles: ['team', 'ops'],
+    validate: validateAcceptance,
+    apply(state, _params, body, context) {
+      const dep = visibleDeployment(state, context.callerKey, body.deployment_id);
+      if (!dep) return notFound('deployment');
+      if (!dep.exposures.has(body.advisory_id)) {
+        return conflict('not_exposed', 'the deployment has no open exposure to this advisory');
+      }
+      state.addAcceptance(body.deployment_id, body.advisory_id, body.day, body.until);
+      return respond(201, {
+        acceptance: {
+          deployment_id: body.deployment_id, advisory_id: body.advisory_id, from: body.day, until: body.until,
+        },
+      });
     },
   },
   {
     path: ['deployments', ':id', 'scans'],
     roles: ['scanner'],
+    lateDays: LATE_SCAN_DAYS,
     pathCheck: deploymentInPath,
     validate: validateScan,
     apply(state, params, body) {
@@ -380,6 +464,15 @@ const MUTATIONS = [
   },
 ];
 
+/**
+ * The earliest `day` a request may carry (§3): the highest accepted day, or for a scan up to
+ * LATE_SCAN_DAYS before it, though never before an imported earlier-stage document ends.
+ */
+function earliestDay(state, route, stage) {
+  if (!route.lateDays || stage < CURRENT_STAGE) return state.highestDay;
+  return Math.max(state.highestDay - route.lateDays, state.importFloor);
+}
+
 function visibleDeployment(state, callerKey, id) {
   const dep = state.deployments.get(id);
   if (!dep) return null;
@@ -405,6 +498,32 @@ function parseAsOf(state, query) {
   return { asOf: day };
 }
 
+/**
+ * The optional `known` day of a read (spec stage 4): only with `as_of`, an integer from
+ * `as_of` (and the end of an imported earlier-stage document) to the highest accepted day.
+ * Returns {known} with null when absent, or {error}.
+ */
+function parseKnown(state, query, asOf) {
+  if (!query.has('known')) return { known: null };
+  const floor = asOf === null ? null : Math.max(asOf, state.importFloor);
+  const text = query.get('known');
+  const day = /^[0-9]{1,15}$/.test(text) ? Number(text) : NaN;
+  if (floor === null || !(day >= floor && day <= state.highestDay)) {
+    const message = floor === null ? 'known needs as_of' : `known must be a day from ${floor} to ${state.highestDay}`;
+    return { error: errorResponse(422, 'validation_failed', message) };
+  }
+  return { known: day };
+}
+
+/** The view of a read from its `as_of` and `known` parameters, or {error}. */
+function parseReadView(state, query) {
+  const { asOf, error } = parseAsOf(state, query);
+  if (error) return { error };
+  const known = parseKnown(state, query, asOf);
+  if (known.error) return { error: known.error };
+  return { view: state.view(asOf, known.known) };
+}
+
 function parseExposureQuery(state, query) {
   let limit = 100;
   if (query.has('limit')) {
@@ -422,7 +541,7 @@ function parseExposureQuery(state, query) {
     }
     after = { deploymentId: parts[0], advisoryId: parts[1] };
   }
-  const { asOf, error } = parseAsOf(state, query);
+  const { view, error } = parseReadView(state, query);
   if (error) return { error };
   let ecosystem = null;
   if (query.has('ecosystem')) {
@@ -432,7 +551,7 @@ function parseExposureQuery(state, query) {
     }
   }
   return {
-    limit, after, asOf, ecosystem,
+    limit, after, view, ecosystem,
   };
 }
 
@@ -446,7 +565,7 @@ function listExposures(state, callerKey, query) {
     deploymentIds = [dep.deployment_id];
   }
   const {
-    limit, after, asOf, ecosystem,
+    limit, after, view, ecosystem,
   } = parsed;
   const page = [];
   let hasMore = false;
@@ -454,12 +573,12 @@ function listExposures(state, callerKey, query) {
     if (after && depId < after.deploymentId) continue;
     const dep = state.deployments.get(depId);
     if (!visibleDeployment(state, callerKey, depId)) continue;
-    if (asOf === null ? dep.exposures.size === 0 : dep.history.length === 0) continue;
-    for (const exposure of state.sortedExposures(dep, asOf)) {
+    if (!state.mayHaveExposures(dep, view)) continue;
+    for (const exposure of state.sortedExposures(dep, view)) {
       if (after && depId === after.deploymentId && exposure.advisory_id <= after.advisoryId) continue;
       if (ecosystem !== null && exposure.ecosystem !== ecosystem) continue;
       if (page.length === limit) { hasMore = true; break; }
-      page.push(state.exposureView(dep, exposure, asOf));
+      page.push(state.exposureView(exposure, view));
     }
     if (hasMore) break;
   }
@@ -496,8 +615,8 @@ const READS = [
     path: ['summary'],
     roles: ['ops'],
     run(state, _callerKey, _params, query) {
-      const { asOf, error } = parseAsOf(state, query);
-      return error || respond(200, state.summary(asOf));
+      const { view, error } = parseReadView(state, query);
+      return error || respond(200, state.summary(view));
     },
   },
 ];
@@ -566,7 +685,7 @@ class App {
           ...found,
           path: entry.p,
           rawBody: entry.b,
-          body: found.route.validate(entry.b),
+          body: found.route.validate(entry.b, state, found.params),
           key: entry.k,
           recordedUpgrades: entry.u,
           stage: entryStage(entry),
@@ -581,8 +700,8 @@ class App {
   /**
    * Everything after the body check: repeated key, stale_time, then the state the request
    * needs (§4). Returns the response and, when the request leaves a record, its journal entry.
-   * A request an earlier stage's service completed (`stage` 1 or 2) keeps that stage's
-   * response for repeats.
+   * A request an earlier stage's service completed (`stage` 1 to 3) is held to that stage's
+   * rules and keeps that stage's response for repeats.
    */
   static runMutation(state, planner, request) {
     const {
@@ -599,20 +718,28 @@ class App {
     }
     let response;
     const context = { planner, recordedUpgrades, callerKey };
-    if (body.day < state.highestDay) {
-      response = conflict('stale_time', `day ${body.day} is before the latest accepted day ${state.highestDay}`);
+    const earliest = earliestDay(state, route, stage);
+    if (body.day < earliest) {
+      // Earlier stages' services wrote this message, and their responses repeat byte for byte.
+      const message = earliest === state.highestDay
+        ? `day ${body.day} is before the latest accepted day ${state.highestDay}`
+        : `day ${body.day} is before day ${earliest}, the earliest a scan may be dated now`;
+      response = conflict('stale_time', message);
     } else {
+      state.nextMoment();
       response = route.apply(state, params, body, context);
-      if (response.status < 300) state.highestDay = Math.max(state.highestDay, body.day);
+      if (response.status < 300) state.acceptDay(body.day);
     }
-    const remembered = stage < 3 ? earlierStageView(response.body, ADDED_SINCE[stage]) : response.body;
+    const remembered = stage < CURRENT_STAGE ? earlierStageView(response.body, ADDED_SINCE[stage]) : response.body;
     keys.set(key, { path, canon, status: response.status, body: remembered });
     const entry = { t: 'm', c: callerKey, p: path, k: key, b: rawBody };
     if (context.upgrades) entry.u = context.upgrades;
-    if (stage < 3) {
+    if (stage < CURRENT_STAGE) {
       entry[`s${stage}`] = true;
-      // Reads of the past start where the earlier stage's record ends.
-      state.historyFloor = state.highestDay;
+      // Late scans and reads of what was known start where the earlier stage's record ends;
+      // reads of the past too when that stage kept no history (stages 1 and 2).
+      state.importFloor = state.highestDay;
+      if (stage < 3) state.historyFloor = state.highestDay;
     }
     return { response, entry };
   }
@@ -656,13 +783,13 @@ class App {
       if (missing) return missing;
     }
     const rawBody = v.parseJson(req.rawBody);
-    const body = route.validate(rawBody);
+    const body = route.validate(rawBody, this.state, params);
     const key = req.headers['idempotency-key'];
     if (typeof key !== 'string' || key.length < 1 || key.length > MAX_KEY_LENGTH) {
       v.fail('Idempotency-Key header must be 1 to 200 characters');
     }
     const { response, entry } = App.runMutation(this.state, this.planner, {
-      callerKey, route, params, path, rawBody, body, key, recordedUpgrades: null, stage: 3,
+      callerKey, route, params, path, rawBody, body, key, recordedUpgrades: null, stage: CURRENT_STAGE,
     });
     if (entry) this.record(entry);
     return response;
@@ -719,7 +846,7 @@ class App {
       v.fail('document was not produced by this service');
     }
     // An earlier stage's document holds requests its service completed: their repeats keep
-    // its responses (spec stage 2 and stage 3, "Upgrades").
+    // its responses (spec stages 2 to 4, "Upgrades").
     const entries = doc.version < EXPORT_VERSION ? doc.entries.map(markStage(doc.version)) : doc.entries;
     let state;
     try {

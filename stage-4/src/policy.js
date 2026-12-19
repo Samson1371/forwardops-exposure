@@ -84,7 +84,7 @@ function coveredIntervals(versions, ranges) {
 function packageMatrix(state, key, cache) {
   const versions = state.releasedVersions(key);
   const advisories = state.advisoriesFor(key);
-  const stamp = `${state.releaseStamp(key)}:${advisories.length}`;
+  const stamp = `${state.releaseStamp(key)}:${state.coverageStamp(key)}`;
   const cached = cache.get(key);
   if (cached && cached.stamp === stamp) return cached;
 
@@ -425,6 +425,16 @@ class Planning {
     return this.horizons.get(dep.deployment_id);
   }
 
+  /** The last day of the acceptance covering the plan's day, or null (spec stage 4). */
+  acceptedUntil(dep, exposure) {
+    return this.state.acceptedUntil(dep.deployment_id, exposure.advisory_id, this.day);
+  }
+
+  /** Whether rule 4 counts the exposure: it is not accepted on the plan's day. */
+  isOwed(dep, exposure) {
+    return this.acceptedUntil(dep, exposure) === null;
+  }
+
   /** The deployment's open exposures by package, worked out once a plan. */
   exposuresByPackage(dep) {
     let byPackage = this.exposureGroups.get(dep);
@@ -446,7 +456,8 @@ class Planning {
       // The values depend on the deployment only through these, so deployments that agree
       // on them share one computation.
       const exposures = this.exposuresOf(dep, key);
-      const open = exposures.map((exposure) => `${exposure.advisory_id}@${exposure.fix_by}`).join('\n');
+      const open = exposures.map((exposure) => `${exposure.advisory_id}@${exposure.fix_by}~${this.acceptedUntil(dep, exposure)}`)
+        .join('\n');
       const id = `${key}\n${dep.criticality}\n${this.horizon(dep)}\n${open}`;
       if (!this.sharedValues.has(id)) this.sharedValues.set(id, packageValues(this, dep, key, exposures));
       return this.sharedValues.get(id);
@@ -482,6 +493,7 @@ function baselinePlan(state, day, slots, cache) {
   const listed = [];
   for (const dep of eligibleDeployments(state, day)) {
     for (const exposure of dep.exposures.values()) {
+      if (!planning.isOwed(dep, exposure)) continue;
       const closers = planning.closers(dep, exposure);
       if (closers.length > 0) {
         listed.push({
@@ -646,12 +658,14 @@ function daysToNextPlannable(state, dep, day) {
 /**
  * Expected weight of an exposure summed over `horizon` days from `day`, including the x5
  * once it passes fix-by. Not-yet-exploited advisories count part of the x10 by likelihood.
+ * Days up to `acceptedUntil` (when not null) weigh nothing: the risk is accepted then.
  */
-function delayCost(criticality, advisory, fixBy, day, horizon) {
+function delayCost(criticality, advisory, fixBy, day, horizon, acceptedUntil = null) {
   let total = 0;
   const exploitedMultiplier = 10;
   const unexploitedMultiplier = 1 + UNEXPLOITED_LIKELIHOOD_WEIGHT * (advisory.likelihood / 1000);
-  for (let t = day; t < day + horizon; t += 1) {
+  const first = acceptedUntil === null ? day : Math.max(day, acceptedUntil + 1);
+  for (let t = first; t < day + horizon; t += 1) {
     let w = criticality * advisory.severity;
     w *= advisory.exploited_day !== null && advisory.exploited_day <= t
       ? exploitedMultiplier : unexploitedMultiplier;
@@ -678,7 +692,8 @@ function packageValues(planning, dep, key, exposures) {
   const openIds = new Set();
   for (const exposure of exposures) {
     const at = matrix.indexOf.get(exposure.advisory_id);
-    const cost = delayCost(dep.criticality, matrix.advisories[at], exposure.fix_by, day, horizon);
+    const cost = delayCost(dep.criticality, matrix.advisories[at], exposure.fix_by, day, horizon,
+      planning.acceptedUntil(dep, exposure));
     openIds.add(exposure.advisory_id);
     closesAll += cost;
     for (const [lo, hi] of matrix.intervals[at]) {
@@ -773,7 +788,7 @@ function collectCandidates(planning, slots) {
       const options = singleOptions(planning, dep, key, exposures);
       if (options.length > 0) candidates.push({ dep, key, options });
       const { matrix } = planning.values(dep, key);
-      const unclosed = exposures.filter((exposure) => {
+      const unclosed = exposures.filter((exposure) => planning.isOwed(dep, exposure)).filter((exposure) => {
         const column = matrix.covers[matrix.indexOf.get(exposure.advisory_id)];
         return !options.some((option) => !column[option.index]);
       });
@@ -1030,7 +1045,10 @@ class GroupChooser {
 function fillRuleFour(planning, plan) {
   const listed = [];
   for (const dep of eligibleDeployments(planning.state, planning.day)) {
-    for (const [key, exposures] of planning.exposuresByPackage(dep)) {
+    for (const [key, open] of planning.exposuresByPackage(dep)) {
+      // Rule 4 counts only exposures not accepted on the plan's day (spec stage 4).
+      const exposures = open.filter((exposure) => planning.isOwed(dep, exposure));
+      if (exposures.length === 0) continue;
       const closers = closersOfAny(planning, dep, exposures);
       if (closers.length === 0) continue;
       const weight = exposures.reduce((sum, e) => sum + planning.state.weight(dep, e, planning.day), 0);

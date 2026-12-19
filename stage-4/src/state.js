@@ -1,17 +1,13 @@
 'use strict';
 
-const { compareVersions, insideAnyRange } = require('./versions');
+const { compareVersions } = require('./versions');
 const { requirementGraph } = require('./requirements');
+const {
+  Advisory, Timeline, fixByOffset, lastOnOrBefore,
+} = require('./timeline');
 
 const NO_PACKAGES = new Map();
-
-/** Days from opening to fix-by, by advisory severity (spec §9). */
-function fixByOffset(severity) {
-  if (severity >= 90) return 7;
-  if (severity >= 70) return 30;
-  if (severity >= 40) return 90;
-  return 180;
-}
+const NO_RECORDS = [];
 
 function inWindows(windows, day) {
   return windows.includes(day % 7);
@@ -26,13 +22,33 @@ function packageKey(ecosystem, name) {
   return `${ecosystem}/${name}`;
 }
 
+function pairKey(deploymentId, advisoryId) {
+  return `${deploymentId}\n${advisoryId}`;
+}
+
+/**
+ * Which day a read shows and what it may see: `day` is the day read; `cutoff` the sequence
+ * number of the first request it must not see (Infinity: everything accepted so far); `now`
+ * whether it reads the exposures holding now.
+ */
+function readView(day, cutoff, now) {
+  return { day, cutoff, now };
+}
+
 /** The whole service state. Every method that changes it is deterministic. */
 class State {
   /** @param reset a validated reset body, or null for the state before any reset */
   constructor(reset) {
     this.highestDay = 0;
-    // Reads of the past start here: the highest day of an imported earlier-stage document.
+    // Sequence number of the request being applied: requests of the same day are ordered by it.
+    this.seq = 0;
+    // Each rise of the highest accepted day, {day, seq}: where reads of what was known stop.
+    this.raises = [];
+    // Reads of the past start here: the highest day of an imported stage-1 or stage-2 document.
     this.historyFloor = 0;
+    // Scans and reads of what was known start here: the highest day of any imported
+    // earlier-stage document.
+    this.importFloor = 0;
     this.teams = new Set();
     this.tokenOwner = new Map();
     this.currentToken = new Map();
@@ -43,6 +59,10 @@ class State {
     this.releases = new Map();
     this.advisories = new Map();
     this.advisoriesByPackage = new Map();
+    // Per package: the advisories not withdrawn, and a count of changes to what they cover.
+    this.liveByPackage = new Map();
+    this.coverageChanges = new Map();
+    this.acceptances = new Map();
     this.plans = new Map();
     this.idempotency = new Map();
     // Counts the requests run against the state (see changed), which the summary of today
@@ -61,24 +81,67 @@ class State {
       this.giveToken(teamCaller(team.team_id), team.token);
     }
     for (const d of reset.deployments) {
+      const timeline = new Timeline(d.deployment_id);
       this.deployments.set(d.deployment_id, {
         deployment_id: d.deployment_id,
         team_id: d.team_id,
         criticality: d.criticality,
         windows: d.windows.slice(),
+        // What it runs now: the scan latest in moment order.
         packages: NO_PACKAGES,
         incoming: new Map(),
         via: new Map(),
         last_scan_day: null,
-        exposures: new Map(),
         freezes: [],
         // What the deployment was at the end of each day, for reads of the past.
         settings: [{ day: 0, criticality: d.criticality, windows: d.windows.slice() }],
+        // Every scan in moment order, and every package key any of them named.
         scans: [],
-        history: [],
+        ran: new Set(),
+        timeline,
+        exposures: timeline.held,
+        // Exposure records a late scan replaced, with the sequence number of that scan.
+        archives: [],
       });
     }
     this.sortedDeploymentIds = [...this.deployments.keys()].sort(compareStrings);
+  }
+
+  // --- moments ------------------------------------------------------------------------
+
+  /** Numbers the request about to be applied. */
+  nextMoment() {
+    this.seq += 1;
+    return this.seq;
+  }
+
+  /** Records that a request of `day` was accepted. */
+  acceptDay(day) {
+    if (day > this.highestDay) {
+      this.raises.push({ day, seq: this.seq });
+      this.highestDay = day;
+    }
+  }
+
+  /**
+   * The sequence number of the first request accepted with a `day` greater than `known`:
+   * a read of what was known at the end of day `known` sees only requests before it.
+   */
+  cutoffAfter(known) {
+    let lo = 0;
+    let hi = this.raises.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (this.raises[mid].day <= known) lo = mid + 1;
+      else hi = mid;
+    }
+    return lo < this.raises.length ? this.raises[lo].seq : Infinity;
+  }
+
+  /** The view of a read: now, as of the end of `asOf`, or as `known` then knew that day. */
+  view(asOf = null, known = null) {
+    if (asOf === null) return readView(this.highestDay, Infinity, true);
+    return readView(asOf, known === null ? Infinity : this.cutoffAfter(known), false);
   }
 
   // --- callers and tokens -------------------------------------------------------------
@@ -154,87 +217,151 @@ class State {
 
   // --- advisories ---------------------------------------------------------------------
 
+  /** The advisories of a package that are not withdrawn, with what they cover now. */
   advisoriesFor(key) {
-    return this.advisoriesByPackage.get(key) || [];
+    return this.liveByPackage.get(key) || NO_RECORDS;
+  }
+
+  /** Every advisory of a package ever published, withdrawn ones included. */
+  allAdvisoriesFor(key) {
+    return this.advisoriesByPackage.get(key) || NO_RECORDS;
+  }
+
+  /** Changes whenever what a package's advisories cover changes; planners cache by it. */
+  coverageStamp(key) {
+    return this.coverageChanges.get(key) || 0;
+  }
+
+  coverageChanged(key) {
+    this.coverageChanges.set(key, this.coverageStamp(key) + 1);
   }
 
   /**
-   * @param advisory {advisory_id, ecosystem, package, ranges (as given), parsedRanges,
+   * @param fields {advisory_id, ecosystem, package, ranges (as given), parsedRanges,
    *   severity, likelihood}
    */
-  publishAdvisory(advisory, day) {
-    const key = packageKey(advisory.ecosystem, advisory.package);
-    const record = { ...advisory, key, published_day: day, exploited_day: null };
-    this.advisories.set(record.advisory_id, record);
-    if (!this.advisoriesByPackage.has(key)) this.advisoriesByPackage.set(key, []);
-    this.advisoriesByPackage.get(key).push(record);
-    for (const depId of this.deploymentsByPackage.get(key) || []) {
-      const dep = this.deployments.get(depId);
-      const running = dep.packages.get(key);
-      if (insideAnyRange(running.parsed, record.parsedRanges)) {
-        const exposure = openExposure(dep, record, running.text, day);
-        dep.exposures.set(record.advisory_id, exposure);
-        dep.history.push(exposure);
-      }
+  publishAdvisory(fields, day) {
+    const key = packageKey(fields.ecosystem, fields.package);
+    const advisory = new Advisory(fields, key, day, this.seq);
+    this.advisories.set(advisory.advisory_id, advisory);
+    for (const index of [this.advisoriesByPackage, this.liveByPackage]) {
+      if (!index.has(key)) index.set(key, []);
+      index.get(key).push(advisory);
     }
-    return record;
+    this.coverageChanged(key);
+    this.recheck(advisory, day);
+    return advisory;
   }
 
-  markExploited(advisoryId, day) {
-    const record = this.advisories.get(advisoryId);
-    record.exploited_day = day;
-    return record;
+  /** @param changes {ranges, parsedRanges} and/or {severity} */
+  amendAdvisory(advisoryId, changes, day) {
+    const advisory = this.advisories.get(advisoryId);
+    advisory.amend(changes, day, this.seq);
+    if (changes.ranges !== undefined) this.coverageChanged(advisory.key);
+    this.recheck(advisory, day);
+    return advisory;
+  }
+
+  withdrawAdvisory(advisoryId, day) {
+    const advisory = this.advisories.get(advisoryId);
+    advisory.withdraw(day, this.seq);
+    this.liveByPackage.set(advisory.key, this.advisoriesFor(advisory.key).filter((a) => a !== advisory));
+    this.coverageChanged(advisory.key);
+    this.recheck(advisory, day);
+    return advisory;
+  }
+
+  /** @param since the day exploitation began, or undefined for the flag's day */
+  markExploited(advisoryId, day, since) {
+    const advisory = this.advisories.get(advisoryId);
+    advisory.exploited_day = since === undefined ? day : since;
+    advisory.exploitedSeq = this.seq;
+    return advisory;
+  }
+
+  /** The current moment's change of an advisory, checked on every deployment running it. */
+  recheck(advisory, day) {
+    for (const depId of this.deploymentsByPackage.get(advisory.key) || []) {
+      this.deployments.get(depId).timeline.check(advisory, day, this.seq);
+    }
   }
 
   // --- deployments --------------------------------------------------------------------
 
   /**
-   * Replaces what a deployment runs and moves its exposures to match (spec §9).
+   * A scan: what the deployment runs from this moment until its next scan in moment order
+   * (spec stage 4, "Late scans"). A scan dated before the highest accepted day may fall
+   * before moments already applied, so the deployment's exposures are worked out again.
    * @param packages [{ecosystem, package, version (text), parsed}]
    */
   applyScan(depId, packages, day) {
     const dep = this.deployments.get(depId);
-    for (const key of dep.packages.keys()) this.deploymentsByPackage.get(key).delete(depId);
-    dep.packages = new Map();
+    const scan = this.scanRecord(packages, day);
+    for (const key of scan.packages.keys()) dep.ran.add(key);
+    // Its sequence number is the highest yet, so it goes after every scan of its day.
+    const at = dep.scans.findIndex((earlier) => earlier.day > day);
+    if (at === -1) dep.scans.push(scan);
+    else dep.scans.splice(at, 0, scan);
+    if (dep.scans[dep.scans.length - 1] === scan) this.runNow(dep, scan);
+    dep.last_scan_day = dep.scans[dep.scans.length - 1].day;
+    if (day < this.highestDay) this.rebuild(dep);
+    else dep.timeline.applyScan(scan, (key) => this.allAdvisoriesFor(key), day, this.seq);
+    return dep;
+  }
+
+  scanRecord(packages, day) {
+    const running = new Map();
     for (const entry of packages) {
       const key = packageKey(entry.ecosystem, entry.package);
-      dep.packages.set(key, {
+      running.set(key, {
         ecosystem: entry.ecosystem,
         package: entry.package,
         text: entry.version,
         parsed: entry.parsed,
         release: this.findRelease(key, entry.parsed),
       });
-      if (!this.deploymentsByPackage.has(key)) this.deploymentsByPackage.set(key, new Set());
-      this.deploymentsByPackage.get(key).add(depId);
     }
-    const graph = requirementGraph(dep.packages);
-    dep.incoming = graph.incoming;
-    dep.via = graph.via;
-    dep.last_scan_day = day;
-    recordForDay(dep.scans, { day, packages: dep.packages, via: dep.via });
-    const exposures = new Map();
-    for (const [key, running] of dep.packages) {
-      for (const advisory of this.advisoriesFor(key)) {
-        if (!insideAnyRange(running.parsed, advisory.parsedRanges)) continue;
-        const continuing = dep.exposures.get(advisory.advisory_id);
-        if (continuing) {
-          // The same object stays in dep.history, so its version is only the current one;
-          // reads of a past day take the version from that day's scan record instead.
-          continuing.version = running.text;
-          exposures.set(advisory.advisory_id, continuing);
-        } else {
-          const exposure = openExposure(dep, advisory, running.text, day);
-          exposures.set(advisory.advisory_id, exposure);
-          dep.history.push(exposure);
-        }
+    const graph = requirementGraph(running);
+    return {
+      day, seq: this.seq, packages: running, incoming: graph.incoming, via: graph.via,
+    };
+  }
+
+  /** Makes `scan` what the deployment runs now. */
+  runNow(dep, scan) {
+    for (const key of dep.packages.keys()) this.deploymentsByPackage.get(key).delete(dep.deployment_id);
+    dep.packages = scan.packages;
+    dep.incoming = scan.incoming;
+    dep.via = scan.via;
+    for (const key of dep.packages.keys()) {
+      if (!this.deploymentsByPackage.has(key)) this.deploymentsByPackage.set(key, new Set());
+      this.deploymentsByPackage.get(key).add(dep.deployment_id);
+    }
+  }
+
+  /**
+   * Works out a deployment's exposures again from every moment that concerns it: its scans,
+   * and the publication, amendments and withdrawal of every advisory of a package it ran.
+   * The records it had are kept for reads of what was known before this request.
+   */
+  rebuild(dep) {
+    dep.archives.push({ seq: this.seq, records: dep.timeline.records });
+    const moments = dep.scans.map((scan) => ({ day: scan.day, seq: scan.seq, scan }));
+    for (const key of dep.ran) {
+      for (const advisory of this.allAdvisoriesFor(key)) {
+        for (const revision of advisory.revisions) moments.push({ day: revision.day, seq: revision.seq, advisory });
+        if (advisory.withdrawn) moments.push({ ...advisory.withdrawn, advisory });
       }
     }
-    for (const [advisoryId, exposure] of dep.exposures) {
-      if (!exposures.has(advisoryId)) exposure.closed_day = day;
+    moments.sort((a, b) => (a.day - b.day) || (a.seq - b.seq));
+    const timeline = new Timeline(dep.deployment_id);
+    const advisoriesFor = (key) => this.allAdvisoriesFor(key);
+    for (const moment of moments) {
+      if (moment.scan) timeline.applyScan(moment.scan, advisoriesFor, moment.day, moment.seq);
+      else if (timeline.scan) timeline.check(moment.advisory, moment.day, moment.seq);
     }
-    dep.exposures = exposures;
-    return dep;
+    dep.timeline = timeline;
+    dep.exposures = timeline.held;
   }
 
   applyChange(depId, change, day) {
@@ -254,24 +381,53 @@ class State {
     return inWindows(dep.windows, day) && !dep.freezes.some((f) => f.from <= day && day <= f.until);
   }
 
-  /** Weight of an open exposure on day `day` (§11), by default with today's criticality. */
-  weight(dep, exposure, day, criticality = dep.criticality) {
-    const advisory = this.advisories.get(exposure.advisory_id);
-    let weight = criticality * advisory.severity;
-    if (advisory.exploited_day !== null && advisory.exploited_day <= day) weight *= 10;
-    if (day > exposure.fix_by) weight *= 5;
+  // --- accepted risk ------------------------------------------------------------------
+
+  addAcceptance(depId, advisoryId, from, until) {
+    const id = pairKey(depId, advisoryId);
+    if (!this.acceptances.has(id)) this.acceptances.set(id, []);
+    this.acceptances.get(id).push({ from, until });
+  }
+
+  /** The highest `until` among the acceptances of the pair covering `day`, or null. */
+  acceptedUntil(depId, advisoryId, day) {
+    let until = null;
+    for (const acceptance of this.acceptances.get(pairKey(depId, advisoryId)) || NO_RECORDS) {
+      if (acceptance.from <= day && day <= acceptance.until && (until === null || acceptance.until > until)) {
+        ({ until } = acceptance);
+      }
+    }
+    return until;
+  }
+
+  // --- weights ------------------------------------------------------------------------
+
+  /**
+   * Weight of an exposure on day `day` (§11): 0 on a day it is accepted, else criticality
+   * times the advisory's severity of that day, x10 once exploited, x5 past fix-by.
+   */
+  weightOn(dep, exposure, day, criticality, exploitedDay) {
+    if (this.acceptedUntil(dep.deployment_id, exposure.advisory_id, day) !== null) return 0;
+    let weight = criticality * exposure.advisory.severityOn(day);
+    if (exploitedDay !== null && exploitedDay <= day) weight *= 10;
+    if (day > exposure.fixByOn(day)) weight *= 5;
     return weight;
+  }
+
+  /** Weight of an open exposure on day `day`, a plan's day, with today's criticality. */
+  weight(dep, exposure, day) {
+    return this.weightOn(dep, exposure, day, dep.criticality, exposure.advisory.exploited_day);
   }
 
   // --- views --------------------------------------------------------------------------
 
   /** The deployment as it stands, or as it stood at the end of day `asOf` when given. */
   deploymentView(dep, asOf = null) {
-    const settings = asOf === null ? dep : recordOn(dep.settings, asOf);
-    const scan = asOf === null ? null : recordOn(dep.scans, asOf);
+    const settings = asOf === null ? dep : lastOnOrBefore(dep.settings, asOf);
     let packages = dep.packages;
     let lastScanDay = dep.last_scan_day;
     if (asOf !== null) {
+      const scan = lastOnOrBefore(dep.scans, asOf);
       packages = scan ? scan.packages : NO_PACKAGES;
       lastScanDay = scan ? scan.day : null;
     }
@@ -288,36 +444,28 @@ class State {
     };
   }
 
-  advisoryView(record) {
+  advisoryView(advisory) {
     return {
-      advisory_id: record.advisory_id,
-      ecosystem: record.ecosystem,
-      package: record.package,
-      ranges: record.ranges.map((r) => ({ introduced: r.introduced, fixed: r.fixed })),
-      severity: record.severity,
-      likelihood: record.likelihood,
-      published_day: record.published_day,
-      exploited_day: record.exploited_day,
+      advisory_id: advisory.advisory_id,
+      ecosystem: advisory.ecosystem,
+      package: advisory.package,
+      ranges: advisory.ranges.map((r) => ({ introduced: r.introduced, fixed: r.fixed })),
+      severity: advisory.severity,
+      likelihood: advisory.likelihood,
+      published_day: advisory.published_day,
+      exploited_day: advisory.exploited_day,
+      amended_day: advisory.amended_day,
+      withdrawn_day: advisory.withdrawn_day,
     };
   }
 
-  /**
-   * An exposure as it stands, or as it stood at the end of day `asOf`: its version and `via`
-   * are those of the deployment's latest scan up to that day.
-   */
-  exposureView(dep, exposure, asOf = null) {
-    const advisory = this.advisories.get(exposure.advisory_id);
-    const day = asOf === null ? this.highestDay : asOf;
-    let { version } = exposure;
-    let via = dep.via.get(exposure.key) || [];
-    if (asOf !== null) {
-      const scan = recordOn(dep.scans, asOf);
-      const running = scan && scan.packages.get(exposure.key);
-      if (running) {
-        version = running.text;
-        via = scan.via.get(exposure.key) || [];
-      }
-    }
+  /** An exposure as a read with `view` shows it (spec stage 4, rule 5 and accepted risk). */
+  exposureView(exposure, view) {
+    const { day } = view;
+    const { version, via } = exposure.on(day);
+    const fixBy = exposure.fixByOn(day);
+    const exploitedDay = exposure.advisory.exploitedDayKnownBefore(view.cutoff);
+    const acceptedUntil = this.acceptedUntil(exposure.deployment_id, exposure.advisory_id, day);
     return {
       deployment_id: exposure.deployment_id,
       advisory_id: exposure.advisory_id,
@@ -326,54 +474,73 @@ class State {
       version,
       via: via.slice(),
       opened_day: exposure.opened_day,
-      fix_by: exposure.fix_by,
-      exploited: advisory.exploited_day !== null && advisory.exploited_day <= day,
-      overdue: day > exposure.fix_by,
+      fix_by: fixBy,
+      exploited: exploitedDay !== null && exploitedDay <= day,
+      overdue: day > fixBy && acceptedUntil === null,
+      accepted_until: acceptedUntil,
     };
   }
 
   /**
-   * Exposures of a deployment sorted by advisory id: those open now, or those open at the
-   * end of day `asOf` (opened by then and not closed by then).
+   * The deployment's exposure records as a read with `view` sees them: those of before the
+   * first late scan of the deployment it must not see, else the current ones.
    */
-  sortedExposures(dep, asOf = null) {
-    const open = asOf === null
-      ? [...dep.exposures.values()]
-      : dep.history.filter((e) => e.opened_day <= asOf && (e.closed_day === null || e.closed_day > asOf));
-    return open.sort((a, b) => compareStrings(a.advisory_id, b.advisory_id));
+  recordsFor(dep, view) {
+    if (view.cutoff !== Infinity) {
+      const archive = dep.archives.find((kept) => kept.seq >= view.cutoff);
+      if (archive) return archive.records;
+    }
+    return dep.timeline.records;
   }
 
-  /** The summary of §11, now or as of the end of day `asOf` with that day's weights. */
+  /** Whether a read with `view` can find any exposure of the deployment. */
+  mayHaveExposures(dep, view) {
+    return view.now ? dep.exposures.size > 0 : this.recordsFor(dep, view).length > 0;
+  }
+
+  /** Exposures of a deployment a read with `view` shows, sorted by advisory id. */
+  sortedExposures(dep, view) {
+    const shown = view.now
+      ? [...dep.exposures.values()]
+      : this.recordsFor(dep, view).filter((exposure) => exposure.heldOn(view.day));
+    return shown.sort((a, b) => compareStrings(a.advisory_id, b.advisory_id));
+  }
+
   /** Marks the state as possibly changed by a request, so nothing kept about it is reused. */
   changed() {
     this.changes += 1;
   }
 
-  summary(asOf = null) {
-    if (asOf !== null) return this.summaryOn(asOf);
+  /** The summary of §11 for a read with `view` (see view()). */
+  summary(view) {
+    if (!view.now) return this.summaryOn(view);
     if (!this.todaysSummary || this.todaysSummary.changes !== this.changes) {
-      this.todaysSummary = { changes: this.changes, summary: this.summaryOn(null) };
+      this.todaysSummary = { changes: this.changes, summary: this.summaryOn(view) };
     }
     return { ...this.todaysSummary.summary };
   }
 
-  summaryOn(asOf) {
-    const day = asOf === null ? this.highestDay : asOf;
+  summaryOn(view) {
+    const { day } = view;
     let open = 0;
     let overdue = 0;
     let exploitedOpen = 0;
     let risk = 0;
     for (const dep of this.deployments.values()) {
-      const criticality = asOf === null ? dep.criticality : recordOn(dep.settings, asOf).criticality;
-      for (const exposure of this.sortedExposures(dep, asOf)) {
-        const exploitedDay = this.advisories.get(exposure.advisory_id).exploited_day;
+      if (!this.mayHaveExposures(dep, view)) continue;
+      const { criticality } = lastOnOrBefore(dep.settings, day);
+      for (const exposure of this.sortedExposures(dep, view)) {
+        const exploitedDay = exposure.advisory.exploitedDayKnownBefore(view.cutoff);
+        const accepted = this.acceptedUntil(dep.deployment_id, exposure.advisory_id, day) !== null;
         open += 1;
-        if (day > exposure.fix_by) overdue += 1;
+        if (day > exposure.fixByOn(day) && !accepted) overdue += 1;
         if (exploitedDay !== null && exploitedDay <= day) exploitedOpen += 1;
-        risk += this.weight(dep, exposure, day, criticality);
+        risk += this.weightOn(dep, exposure, day, criticality, exploitedDay);
       }
     }
-    return { day, open_exposures: open, overdue, exploited_open: exploitedOpen, risk };
+    return {
+      day, open_exposures: open, overdue, exploited_open: exploitedOpen, risk,
+    };
   }
 }
 
@@ -385,32 +552,6 @@ function recordForDay(list, record) {
   const last = list[list.length - 1];
   if (last && last.day === record.day) list[list.length - 1] = record;
   else list.push(record);
-}
-
-/** The last record of a day-ordered list on or before `day`, or null. */
-function recordOn(list, day) {
-  let lo = 0;
-  let hi = list.length;
-  while (lo < hi) {
-    const mid = (lo + hi) >> 1;
-    if (list[mid].day <= day) lo = mid + 1;
-    else hi = mid;
-  }
-  return lo > 0 ? list[lo - 1] : null;
-}
-
-function openExposure(dep, advisory, versionText, day) {
-  return {
-    deployment_id: dep.deployment_id,
-    advisory_id: advisory.advisory_id,
-    ecosystem: advisory.ecosystem,
-    package: advisory.package,
-    key: advisory.key,
-    version: versionText,
-    opened_day: day,
-    fix_by: day + fixByOffset(advisory.severity),
-    closed_day: null,
-  };
 }
 
 /** Plain character-by-character comparison, never locale-aware. */

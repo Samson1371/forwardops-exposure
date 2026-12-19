@@ -30,7 +30,7 @@ test('the summary kept between requests is the one counted afresh after each cha
   const summary = () => {
     const response = request('GET', '/summary', T.ops);
     assert.equal(response.status, 200);
-    assert.deepEqual(response.body, app.state.summaryOn(null));
+    assert.deepEqual(response.body, app.state.summaryOn(app.state.view()));
     return response.body;
   };
   const post = (pathname, token, body) => {
