@@ -338,10 +338,11 @@ Spec: `challenges/exposure/spec/stage-4.md` (track exposure); it amends `stage-1
 ### Assumptions
 - **A25** Among the 409 state checks of `POST /advisories/{id}/exploited`: `withdrawn` first, then `already_exploited`, then `before_publication`. Among those of amendments: `withdrawn`. For `POST /acceptances`: 404 (deployment) before 409 not_exposed. All come after stale_time (AC-1.19).
 - **A26** A `since` with value `null` is "anything else" → 422 (only an absent `since` means "the flag's day").
-- **A27** After importing a stage-1 or stage-2 document, the stage-3 `as_of` floor stays (AC-3.13), and the scan floor and `known` floor of AC-4.19 apply the same way (the service has no history before the document's highest day). After a stage-3 document no `as_of` floor applies (its history is kept, AC-3.14); only the scan and `known` floors.
+- **A27** (ruling 2026-12-19, Reviewer PREP N1) After importing a stage-1 or stage-2 document, the stage-3 `as_of` floor stays (AC-3.13), so `known` (≥ `as_of`) is floored too. The spec states the scan floor only for stage-3 documents ("After such an import, a scan dated before the highest `day` the document records is `409 stale_time`"), so for stage-1/2 documents a late scan dated before the document's highest day is not specified: either answer (accept within the 14-day window, or 409 stale_time) is acceptable and not a finding. After a stage-3 document no `as_of` floor applies (its history is kept, AC-3.14); only the scan and `known` floors. Replaced text: "the scan floor and `known` floor of AC-4.19 apply the same way (the service has no history before the document's highest day)".
 - **A28** A late scan may name any release the service has accepted when the scan arrives, whatever the release's `day` (as A5 for plans).
 - **A29** Acceptances belong to a (deployment, advisory) pair, not to one exposure instance: an acceptance covers any exposure of that pair on the days `from`..`until`, including one that reopens. Acceptances cannot be removed; overlapping ones all count.
 - **A30** `known` on `GET /deployments/{id}` is an unknown query parameter and is ignored (A3); only `GET /exposures` and `GET /summary` take it.
 - **A31** An amendment whose new values equal the current ones is still accepted (200) and sets `amended_day`.
 
 ### Plan changes
+- 2026-12-19: A27 narrowed after Reviewer PREP N1: the stage-1/2 scan floor was an added requirement; spec states it only for stage-3 documents. Ruling sent to all seats.
