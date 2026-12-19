@@ -20,7 +20,8 @@ echo "image $IMG  $(date +%T)"
 docker rm -f vs4s >/dev/null 2>&1
 bash $C/svc.sh start "$IMG" vs4s 28081 -e "$POLICY_ENV" | grep -v '^curl'
 docker inspect -f '{{.Config.Env}}' vs4s
-$PY $C/s4_load.py --base http://127.0.0.1:28081 --container vs4s --out "$OUT/s4_load_start.md" \
+# START_LOAD_ARGS e.g. "--rule4-sample 0": the oracle's rule-4 search dominates wall time on this policy
+$PY $C/s4_load.py --base http://127.0.0.1:28081 --container vs4s ${START_LOAD_ARGS:-} --out "$OUT/s4_load_start.md" \
     > "$OUT/s4_load_start.log" 2>&1
 echo "s4_load (starting policy) exit $?  $(date +%T)"
 docker stats --no-stream --format '{{.Name}} {{.MemUsage}}' vs4s >> "$OUT/s4_load_start.log"
