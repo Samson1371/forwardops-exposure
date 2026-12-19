@@ -1129,7 +1129,9 @@ def import_case(c, rec, a, ac, base, label, stage1=False, has_history=False):
         return
     rec.ok("AC-4.22", f"{label} import within 10 s", ri.ms < 10000, "< 10 s", f"{ri.ms:.0f} ms")
     ctx = ctx_like(c, cx)
-    ctx.m.set_floors(asof=None if has_history else H, scan=H, known=H)
+    # A27 (73d9e6a): stage-3 document -> scan and known floors, no as_of floor; stage-1/2 -> as_of floor (so known),
+    # scan floor unspecified
+    ctx.m.set_floors(asof=None if has_history else H, scan=H if has_history else None, known=H)
     import s1lib
 
     def norm(text):
@@ -1159,8 +1161,15 @@ def import_case(c, rec, a, ac, base, label, stage1=False, has_history=False):
                b["advisory"].get("withdrawn_day", 0) is None for b in advs), "null", advs)
     replays(ctx, rec, ac, f"{label} repeats after import (byte-equal to the {label} service)",
             [(p, w, k, b, r) for p, w, k, b, r in old_rep])
-    rec.expect(ac, f"{label}: scan of day H-1 ({H - 1}, before the document's highest day) -> 409 stale_time",
-               ctx.scan("d1", H - 1, []), 409, "stale_time")
+    def scan_below_floor(what, did):
+        r = ctx.scan(did, H - 1, [])
+        if has_history:
+            rec.expect(ac, f"{label}: {what} -> 409 stale_time", r, 409, "stale_time")
+        else:   # A27 (73d9e6a): unspecified for stage-1/2 documents; either answer, the model follows a 200
+            rec.ok(ac, f"{label}: {what} -> 200 or 409 stale_time (A27: either)", r.status == 200 or
+                   (r.status == 409 and r.code() == "stale_time"), "200 | 409 stale_time", r.short())
+            rec.note(ac, f"{label}: {what}", r.short())
+    scan_below_floor(f"scan of day H-1 ({H - 1}, before the document's highest day)", "d1")
     rec.expect(ac, f"{label}: known {H - 1} below the document's highest day -> 422",
                ctx.get(f"/exposures?as_of={H - 1 if has_history else H}&known={H - 1}"), 422, "validation_failed")
     if has_history:
@@ -1173,8 +1182,7 @@ def import_case(c, rec, a, ac, base, label, stage1=False, has_history=False):
                    ctx.get(f"/summary?as_of={H - 1}"), 422, "validation_failed")
     eco = None if stage1 else W
     ctx.must(ctx.release(eco, "libz", "3.0.0", H + 5), 201, "continue")
-    rec.expect(ac, f"{label}: after day {H + 5}, scan of day {H - 1} still refused (floor)", ctx.scan("d1", H - 1, []),
-               409, "stale_time")
+    scan_below_floor(f"after day {H + 5}, scan of day {H - 1} (below the document's highest day)", "d3")
     rec.expect(ac, f"{label}: scan of day {H} (the floor) -> 200", ctx.scan("d2", H, [E(eco, "libz", "1.2.0")]), 200)
     ctx.must(ctx.amend("A1", H + 5, sev=95), 200, "amend after import")
     ctx.must(ctx.accept("d2", "A1", H + 9, H + 5), 201, "accept after import")
