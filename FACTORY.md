@@ -181,5 +181,17 @@ FIX that went back, and the commit that fixed it.
   oversized input is never blocking whatever it is called, and a ruling can never add a
   requirement or widen a limit. This is the only change made to the mandates during the
   submitted run; stage 1 ran on the earlier wording, which is in the git history.
+- Submitted run, stage 3, network outage: at about 10:40 CT (16:40 UTC) on 18 December the
+  Developer's turn failed with "API Error: Can't reach the API server (ENOTFOUND)" when the
+  host's internet dropped. Band seats only act on a new room message, so the band sat idle
+  until the operator noticed: restarting the seat and "Resume agents in this room" cleared the
+  error but did not start a turn. At 17:22 CT the human posted one message to the Lead in the
+  stage 3 room: "Infrastructure notice only, no new instructions: the Developer's session
+  stopped this morning on a network error (API Error: Can't reach the API server, ENOTFOUND)
+  and was restarted at 13:55. Carry on per your mandate." It carried no design, verdict or
+  hint; the Lead re-sent its own build order and the stage passed in the next round. This is
+  the only human message in any room besides the four dispatches. What it costs: about 6.7
+  idle hours of stage 3's wall time. What we'd change: a watchdog outside the room that
+  restarts a seat's failed turn on its own, so no human message is needed.
 - Toy practice run, stage 4: the Lead sent a FIX before the second verdict arrived, so the fix
   went out in two parts. The Lead now waits for both verdicts and sends one FIX.
