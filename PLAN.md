@@ -343,6 +343,8 @@ Spec: `challenges/exposure/spec/stage-4.md` (track exposure); it amends `stage-1
 - **A29** Acceptances belong to a (deployment, advisory) pair, not to one exposure instance: an acceptance covers any exposure of that pair on the days `from`..`until`, including one that reopens. Acceptances cannot be removed; overlapping ones all count.
 - **A30** `known` on `GET /deployments/{id}` is an unknown query parameter and is ignored (A3); only `GET /exposures` and `GET /summary` take it.
 - **A31** An amendment whose new values equal the current ones is still accepted (200) and sets `amended_day`.
+- **A32** (ruling 2026-12-19, Verifier PREP question) Requires-edges at any moment come from the release that is the same version as the version the deployment runs at that moment (AC-3.3); a release's `requires` never change. So when a late scan of day d names a release accepted with a later `day` (A28), reads of day d (now view of that day, `as_of`, `known` once the scan counts) build `via` and rule 3 from that release's `requires` as released.
 
 ### Plan changes
 - 2026-12-19: A27 narrowed after Reviewer PREP N1: the stage-1/2 scan floor was an added requirement; spec states it only for stage-3 documents. Ruling sent to all seats.
+- 2026-12-19: A32 added after a Verifier PREP question (late scan naming a later release: `via` uses its `requires` as released). Ruling sent to all seats.
