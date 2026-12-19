@@ -1,0 +1,13 @@
+image df-verify-stage-4:20d89b2  04:24:18
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+healthy after 2.108845209 s
+[EXPOSURE_POLICY=baseline PORT=28081 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin NODE_VERSION=22.24.0 YARN_VERSION=1.22.22 NODE_ENV=production DATA_DIR=/data]
+s4_load (starting policy) exit 0  04:29:21
+s3_shapes exit 0  04:47:41
+s4_obj exit 0  05:32:32

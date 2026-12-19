@@ -1,0 +1,61 @@
+== amend
+   0.4s
+== withdraw
+   0.3s
+== since
+   0.3s
+== late
+  NOTE AC-4.12  d2 as_of 22 via (release of day 30 named by a scan of day 22) | expected  | got [['api']]
+   1.1s
+== known
+   1.6s
+== accept
+   0.5s
+== failup
+   0.1s
+== model
+   14.9s
+== start
+   17.1s
+== import3
+   0.4s
+== import12
+  NOTE AC-4.20  stage-2: scan of day H-1 (8, before the document's highest day) | expected  | got 409 {"error":{"code":"stale_time","message":"day 8 is before the latest accepted day 9"}}
+  NOTE AC-4.20  stage-2: after day 14, scan of day 8 (below the document's highest day) | expected  | got 409 {"error":{"code":"stale_time","message":"day 8 is before day 9, the earliest a scan may be dated now"}}
+  NOTE AC-4.20  stage-1: scan of day H-1 (8, before the document's highest day) | expected  | got 409 {"error":{"code":"stale_time","message":"day 8 is before the latest accepted day 9"}}
+  NOTE AC-4.20  stage-1: after day 14, scan of day 8 (below the document's highest day) | expected  | got 409 {"error":{"code":"stale_time","message":"day 8 is before day 9, the earliest a scan may be dated now"}}
+   0.7s
+== export4
+   2.8s
+== restart
+   20.5s
+== conc
+   1.7s
+
+== verdict per AC
+AC-4.1    PASS
+AC-4.2    PASS
+AC-4.3    PASS
+AC-4.4    PASS
+AC-4.5    PASS
+AC-4.6    PASS
+AC-4.7    PASS
+AC-4.8    PASS
+AC-4.9    PASS
+AC-4.10   PASS
+AC-4.11   PASS
+AC-4.12   PASS
+AC-4.13   PASS
+AC-4.14   PASS
+AC-4.15   PASS
+AC-4.16   PASS
+AC-4.17   PASS
+AC-4.18   PASS
+AC-4.19   PASS
+AC-4.20   PASS
+AC-4.21   PASS
+AC-4.22   PASS
+AC-4.23   PASS
+AC-4.24   PASS
+
+rows: {'PASS': 415, 'FAIL': 0, 'NOTE': 5}  time 62s  transport errors: 40

@@ -1,0 +1,92 @@
+== health_reset
+   0.2s
+== auth
+   0.2s
+== order
+  NOTE AC-1.19  scan unknown release one day back | expected  | got stage 4 (AC-4.11 late scans): 409 {"error":{"code":"unknown_release","message":"libz 9.9.9 has not been released"}}
+   0.1s
+== days
+  NOTE AC-1.12  scan one day back | expected  | got stage 4 (AC-4.11 late scan, changes nothing now): 200 {"deployment":{"deployment_id":"d1","team_id":"t1","criticality":3,"windows":[0,3],"packages":[{"ecosystem":"plain","package":"libz","version":"1.1.0"}],"last_scan_day":10}}
+   0.2s
+== versions
+   0.3s
+== ranges
+   0.1s
+== names
+   0.3s
+== validation
+   0.2s
+== tokens
+   0.2s
+== release_adv
+   0.8s
+== scans_deps
+  NOTE AC-1.30  windows order in record for input [5,1] | expected  | got returned [5, 1] (spec gives no order; not a failure)
+   0.3s
+== exposure_life
+   0.3s
+== listing
+   1.3s
+== plans
+  NOTE AC-1.4   ssl upgrades (cannot close A3: every version inside) | expected  | got 0 ssl upgrades
+   0.2s
+== summary
+   0.1s
+== idem
+   0.4s
+== concurrency
+   1.4s
+== model
+   9.8s
+== export
+   2.7s
+== targets
+  NOTE AC-1.18  GET //health | expected  | got answered as /health (200); spec silent on normalization
+  NOTE AC-1.18  GET //deployments/d1 | expected  | got answered as /deployments/d1 (200); spec silent on normalization
+  NOTE AC-1.18  GET //summary | expected  | got answered as /summary (200); spec silent on normalization
+   0.5s
+== restart
+   14.7s
+== baseline
+  NOTE AC-1.39  section 14 policy comparison | expected  | got skipped: no --baseline-base given
+   0.0s
+
+== verdict per AC
+AC-1.1    PASS
+AC-1.2    PASS
+AC-1.3    PASS
+AC-1.4    PASS
+AC-1.5    PASS
+AC-1.6    PASS
+AC-1.9    PASS
+AC-1.11   PASS
+AC-1.12   PASS
+AC-1.13   PASS
+AC-1.14   PASS
+AC-1.15   PASS
+AC-1.16   PASS
+AC-1.17   PASS
+AC-1.18   PASS
+AC-1.19   PASS
+AC-1.20   PASS
+AC-1.21   PASS
+AC-1.22   PASS
+AC-1.23   PASS
+AC-1.24   PASS
+AC-1.25   PASS
+AC-1.26   PASS
+AC-1.27   PASS
+AC-1.28   PASS
+AC-1.29   PASS
+AC-1.30   PASS
+AC-1.31   PASS
+AC-1.32   PASS
+AC-1.33   PASS
+AC-1.34   PASS
+AC-1.35   PASS
+AC-1.36   PASS
+AC-1.37   PASS
+AC-1.38   PASS
+AC-1.39   PASS
+
+rows: {'PASS': 828, 'FAIL': 0, 'NOTE': 8}  time 34s  transport errors: 44

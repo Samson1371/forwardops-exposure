@@ -1,0 +1,11 @@
+setup done: 36589 open exposures, 9s
+day 45: 16779 open, {'late': 258, 'late_refused': 31, 'amend': 30, 'withdraw': 4, 'since': 11, 'accept': 129, 'known_reads': 234, 'asof_reads': 378, 'plans': 43}, viol 0, model diffs 0 (model 13s), 67s
+day 90: 14378 open, {'late': 528, 'late_refused': 76, 'amend': 60, 'withdraw': 9, 'since': 22, 'accept': 264, 'known_reads': 468, 'asof_reads': 756, 'plans': 88}, viol 0, model diffs 0 (model 15s), 128s
+day 135: 13578 open, {'late': 798, 'late_refused': 121, 'amend': 90, 'withdraw': 13, 'since': 33, 'accept': 399, 'known_reads': 702, 'asof_reads': 1134, 'plans': 133}, viol 0, model diffs 0 (model 6s), 179s
+day 179: 11865 open, {'late': 1062, 'late_refused': 165, 'amend': 118, 'withdraw': 17, 'since': 44, 'accept': 531, 'known_reads': 910, 'asof_reads': 1470, 'plans': 177}, viol 0, model diffs 0 (model 20s), 248s
+  FAIL AC-4.22  import at volume within 10 s -> 204 | expected 204 <10000 ms | got 204 10544 ms
+  FAIL AC-4.22  import at volume repeated 10 times, each within 10 s -> 204 | expected every one 204 <10000 ms | got [10544, 10220, 10921, 11637, 10896, 12048, 10897, 12081, 10939, 12122] ms (max 12122, median 10939)
+import ms [10544, 10220, 10921, 11637, 10896, 12048, 10897, 12081, 10939, 12122]
+  FAIL AC-4.22  POST /_test/import: n=10 median 10939.3 p95 12122.1 max 12122.1 ms | expected < 10000 ms | got 12122.1
+
+rows {'PASS': 34, 'FAIL': 3, 'NOTE': 0}  slow endpoints ['POST /_test/import']  total 414s

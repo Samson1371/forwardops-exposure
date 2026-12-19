@@ -1,0 +1,8 @@
+setup done: 36589 open exposures, 7s
+day 45: 16779 open, {'late': 258, 'late_refused': 31, 'amend': 30, 'withdraw': 4, 'since': 11, 'accept': 129, 'known_reads': 234, 'asof_reads': 378, 'plans': 43}, viol 0, model diffs 0 (model 14s), 65s
+day 90: 14378 open, {'late': 528, 'late_refused': 76, 'amend': 60, 'withdraw': 9, 'since': 22, 'accept': 264, 'known_reads': 468, 'asof_reads': 756, 'plans': 88}, viol 0, model diffs 0 (model 15s), 122s
+day 135: 13578 open, {'late': 798, 'late_refused': 121, 'amend': 90, 'withdraw': 13, 'since': 33, 'accept': 399, 'known_reads': 702, 'asof_reads': 1134, 'plans': 133}, viol 0, model diffs 0 (model 6s), 170s
+day 179: 11865 open, {'late': 1062, 'late_refused': 165, 'amend': 118, 'withdraw': 17, 'since': 44, 'accept': 531, 'known_reads': 910, 'asof_reads': 1470, 'plans': 177}, viol 0, model diffs 0 (model 19s), 237s
+
+rows {'PASS': 36, 'FAIL': 0, 'NOTE': 0}  slow endpoints []  total 298s
+vs4s 336.7MiB / 3GiB

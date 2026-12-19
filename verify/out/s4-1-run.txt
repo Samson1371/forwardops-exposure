@@ -1,0 +1,64 @@
+images df-verify-stage-4:20d89b2 df-verify-stage-3:36ecd46 df-verify-stage-2:aee8174 df-verify-stage-1:c53f4fc
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+healthy after 2.677971643 s
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+healthy after 1.869785256 s
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+healthy after 1.692004470 s
+curl: (56) Recv failure: Connection reset by peer
+healthy after .282311583 s
+curl: (56) Recv failure: Connection reset by peer
+healthy after .263530717 s
+[PORT=18081 EXPOSURE_POLICY=baseline PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin NODE_VERSION=22.24.0 YARN_VERSION=1.22.22 NODE_ENV=production DATA_DIR=/data]
+selftest exit 0
+s1_ac compat exit 0
+s2_ac compat exit 0
+s3_ac compat exit 0
+s2_dash exit 0
+s4_ac exit 1
+s4_load exit 1
+Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?
+rows: {'PASS': 828, 'FAIL': 0, 'NOTE': 8}  time 38s  transport errors: 53
+rows: {'PASS': 569, 'FAIL': 0, 'NOTE': 2}  time 38s  transport errors: 28
+rows {'PASS': 33, 'FAIL': 0, 'NOTE': 0}
+rows: {'PASS': 395, 'FAIL': 0, 'NOTE': 0}  time 35s  transport errors: 21
+  FAIL AC-4.5   amendment with empty key -> 422 | expected 422 validation_failed | got 200 {"advisory":{"advisory_id":"A1","ecosystem":"wren","package":"libz","ranges":[{"introduced":null,"fixed":"1.5.0"}],"severity":60,"likelihood":300,"published_day":2,"exploited_day":null,"amended_day":2,"withdrawn_day":null}}
+  FAIL AC-4.1   refused amendments changed nothing | expected unchanged | got changed
+  FAIL AC-4.17  the next plan plans the not-carried-out upgrade again (one wren slot, rule 4) | expected [('d1', 'wren', 'libz', '1.5.0'), ('d2', 'wren', 'libz', '1.5.0')] | got ([{'deployment_id': 'd1', 'ecosystem': 'wren', 'package': 'libz', 'version': '2.0.0'}, {'deployment_id': 'd2', 'ecosystem': 'wren', 'package': 'libz', 'version': '2.0.0'}], [{'deployment_id': 'd1', 'ecosystem': 'wren', 'package': 'libz', 'version': '2.0.0'}, {'deployment_id': 'd2', 'ecosystem': 'wren', 'package': 'libz', 'version': '2.0.0'}])
+  FAIL AC-4.23  kill right after a exploited with since: repeat returns the first response | expected 409 {"error":{"code":"before_publication","message":"since is before the advisory was published"}} | got 409 {"error":{"code":"before_publication","message":"since is before the advisory was published"}}
+AC-4.1    FAIL
+AC-4.5    FAIL
+AC-4.17   FAIL
+AC-4.23   FAIL
+rows: {'PASS': 411, 'FAIL': 4, 'NOTE': 5}  time 68s  transport errors: 46
+  FAIL AC-4.22  volume reached | expected 3000 releases, 600 advisories | got 2574 releases, 514 advisories, 300 deployments x 30, 180 days, {'late': 162, 'late_refused': 15, 'amend': 20, 'withdraw': 3, 'since': 7, 'accept': 84, 'known_reads': 910, 'asof_reads': 1470, 'plans': 28}, 16811 open exposures at the end
+  FAIL AC-4.22  every request at volume answered as expected | expected no unexpected status | got [('carry-out scans day 30', 29, ["0 transport error: ConnectionRefusedError(111, 'Connection refused')", "0 transport error: ConnectionRefusedError(111, 'Connection refused')"]), ('late scans day 30', 6, ["0 transport error: ConnectionRefusedError(111, 'Connection refused')", "0 transport error: ConnectionRefusedError(111, 'Connection refused')"]), ('scan 15 days back day 30', 1, ["0 transport error: ConnectionRefusedError(111, 'Connection refused')"]), ('read burst day 30', 50, ["0 transport error: ConnectionRefusedError(111, 'Connection refused')", "0 transport error: ConnectionRefusedError(111, 'Connection refused')"]), ('releases day 31', 3, ["0 transport error: ConnectionRefusedError(111, 'Connection refused')", "0 transport error: ConnectionRefusedError(111, 'Connection refused')"])]
+  FAIL AC-4.22  state, sampled as_of and (as_of, known) views == model at volume | expected equal | got [(45, "ops listing: page after=None: 0 transport error: ConnectionRefusedError(111, 'Connection refused') | ops exposures: missing 16811 e.g. [('D000', 'ADV-0010'), ('D000', 'ADV-0043'), ('D000', 'ADV-0044'), ('D000', 'ADV-0053'), ('D000', 'ADV-0057')] | summary as_of=None known=None: got 0 transport error: ConnectionRefusedError(111, 'Connection refused') expected {'day': 30, 'open_exposures': 16811, 'overdue': 1419, 'exploited_open': 172, 'risk': 5266669} | as_of 10 / known 14: ops listing: page after=None: 0 transport error: ConnectionRefusedError(111, 'Connection refused') | ops exposures: missin"), (90, "ops listing: page after=None: 0 transport error: ConnectionRefusedError(111, 'Connection refused') | ops exposures: missing 16811 e.g. [('D000', 'ADV-0010'), ('D000', 'ADV-0043'), ('D000', 'ADV-0044'), ('D000', 'ADV-0053'), ('D000', 'ADV-0057')] | summary as_of=None known=None: got 0 transport error: ConnectionRefusedError(111, 'Connection refused') expected {'day': 30, 'open_exposures': 16811, 'overdue': 1419, 'exploited_open': 172, 'risk': 5266669} | as_of 33 / known 70: ops listing: page after=None: 0 transport error: ConnectionRefusedError(111, 'Connection refused') | ops exposures: missin")]
+  FAIL AC-4.14  33 (as_of, known < highest) summary reads unchanged at the end | expected unchanged | got ['/summary?as_of=3&known=4', '/summary?as_of=2&known=4', '/summary?as_of=3&known=3']
+  FAIL AC-4.22  full walk limit 100 as_of 15 known 15 at volume (0 exposures, 2.7s) | expected equal | got ["page after=None: 0 transport error: ConnectionRefusedError(111, 'Connection refused')"]
+  FAIL AC-4.22  full walk limit 100 as_of 16 known 29 at volume (0 exposures, 2.4s) | expected equal | got ["page after=None: 0 transport error: ConnectionRefusedError(111, 'Connection refused')"]
+  FAIL AC-4.22  full walk limit 100 as_of 29 known 30 at volume (0 exposures, 3.8s) | expected equal | got ["page after=None: 0 transport error: ConnectionRefusedError(111, 'Connection refused')"]
+  FAIL AC-4.22  export at volume with history within 1 s (max of 3) | expected <1000 ms | got [0, 0, 0] ms, 66 bytes
