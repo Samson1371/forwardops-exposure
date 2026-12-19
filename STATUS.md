@@ -43,7 +43,7 @@ Now: stage 4 FIX attempt 1 sent (AC-4.22: dense W=50 plans 7/16 >= 1 s; full-vol
 |---|---|---|---|---|
 | Developer | BUILD stage 4: READY 05:57 at 20d89b2 (npm test 125/125; fast check claimed stage 4, 8/8 12/12 6/6 6/6) | | 2026-12-19 03:52 | closed |
 | Reviewer + Verifier | CHECK stage 4 attempt 1: REVIEW OK 06:16, VERIFY FAIL 12:11 | 20d89b2 | 2026-12-19 05:58 | closed |
-| Developer | FIX stage 4 attempt 1 (AC-4.22 dense plans, import time); cleared to use the machine | 20d89b2 | 2026-12-19 12:13 | |
+| Developer | FIX stage 4 attempt 1 (AC-4.22 dense plans, import time); cleared to use the machine | 20d89b2 | 2026-12-19 12:13 | 17:32 resent in full after Developer session restart (network error ~11:05 local); commits 6abe799, 360bdd9 seen, no READY yet |
 | Developer | PREP tuning round 1: TUNING READY 07:56 (tmp-dev/tune, weighted only: unreported-upgrade and idle-team discounts; 6 new tests; in-process seeds 101-106 means standard 68.3, shared 73.7, staggered 73.6, interrupted 70.5); held until verdict | 20d89b2 | 2026-12-19 06:01 | closed |
 | All seats | ORDER: nobody but the Verifier touches Docker/WSL until the verdict | | 2026-12-19 06:36 | |
 | Reviewer | PREP REVIEW tuning round 1: DONE 09:15 at dba04b1, no blocking; N1 confirm-by-scan rule, N2 fresh seeds, N3 LF (forwarded to Developer) | tmp-dev/tune | 2026-12-19 09:14 | closed |
