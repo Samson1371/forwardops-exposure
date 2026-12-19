@@ -1,0 +1,3 @@
+weighted dense 300 x 30 packages, 100 versions, 10 reqs W=50, 600 advisories, seed 1: setup done, 139604 open exposures
+  FAIL AC-3.16b weighted dense 300 x 30 packages, 100 versions, 10 reqs W=50, 600 advisories, seed 1, slots 1000: POST /plans 3729 ms | expected < 1000 ms | got 3729 ms
+weighted dense 300 x 30 packages, 100 versions, 10 reqs W=50, 600 advisories, seed 1, slots 1000: 201, 8881 upgrades, 212 slots used, 3729 ms, rule3 0 rule4 0 notes 0

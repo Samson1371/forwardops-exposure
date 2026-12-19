@@ -73,6 +73,23 @@ On the quiet machine, stage-4 had 0 of 16 plans at 1 s or more, with a maximum o
 
 Verdict for AC-4.22 dense: **PASS** under the CHECK's rule ("any plan ≥ 1 s on the AC-3.16b families with the default policy on a quiet machine is a FAIL"). The two stage-4 readings of 1,160 and 1,126 ms are recorded above and both fall in the non-quiet window. In attempt 1, 7 of 16 were at 1 s or more (max 1,252 ms).
 
+### A1c. A1 repeat after the Reviewer's confirmation (15:12-15:23): stopped, not evidence
+
+The Lead ordered this repeat. The host was not quiet:
+- From 15:15, node ran `tmp-dev/t2/src/server.js`.
+- From 15:20, node ran `tmp-dev/s4-360/src/server.js` repeatedly (7 or more processes, new ones starting 15:21-15:22). These are the Developer's working copies.
+- Host load was 99% at 15:20 and 85% at 15:23.
+
+Readings, which count neither way under the Lead's rule:
+
+| Round | Times (ms) |
+|---|---|
+| stage-4 r1 | 858 / 1034 / 1065 / 911 |
+| control r1 | 1010 / 1162 / 1189 / 843 |
+| stage-4 r2 | 780 / 3428 / 2427 / 2793 |
+
+I stopped my runner by exact PID at 15:23 and told the Lead. Output: `verify/out/s4-2/quiet2.log`, `verify/out/s4-2/quiet2/`.
+
 ### A2. 10 full-volume imports per policy (AC-4.22, within 10 s)
 
 `s4_load.py --rule4-sample 0 --no-model --import-repeats 10 --keep-state` was run on each policy, then `import_inside.js` 3 times inside the container.

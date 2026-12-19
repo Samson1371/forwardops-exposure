@@ -1,0 +1,46 @@
+--- round 1 s4 15:12:54
+host load% 28
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+healthy after 1.569276478 s
+exit 1: 858 ms 1034 ms 1065 ms 911 ms 
+--- round 1 control 15:15:00
+host load% 19
+77524 "C:\Program Files\nodejs\node.exe" C:/Users/bradl/band/band-work/tmp-dev/t2/src/server.js
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+healthy after 1.329361225 s
+exit 1: 1010 ms 1162 ms 1189 ms 843 ms 
+--- round 2 s4 15:17:08
+host load% 21
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+healthy after 1.331731261 s
+exit 1: 780 ms 3428 ms 2427 ms 2793 ms 
+--- round 2 control 15:20:49
+host load% 99
+84056 "C:\Program Files\nodejs\node.exe" C:/Users/bradl/band/band-work/tmp-dev/s4-360/src/server.js
+20872 "C:\Program Files\nodejs\node.exe" C:/Users/bradl/band/band-work/tmp-dev/s4-360/src/server.js
+71796 "C:\Program Files\nodejs\node.exe" C:/Users/bradl/band/band-work/tmp-dev/s4-360/src/server.js
+80340 "C:\Program Files\nodejs\node.exe" C:/Users/bradl/band/band-work/tmp-dev/s4-360/src/server.js
+86200 "C:\Program Files\nodejs\node.exe" C:/Users/bradl/band/band-work/tmp-dev/s4-360/src/server.js
+58784 "C:\Program Files\nodejs\node.exe" C:/Users/bradl/band/band-work/tmp-dev/s4-360/src/server.js
+75580 "C:\Program Files\nodejs\node.exe" C:/Users/bradl/band/band-work/tmp-dev/s4-360/src/server.js
+curl: (56) Recv failure: Connection reset by peer
+curl: (52) Empty reply from server
+curl: (52) Empty reply from server
+curl: (52) Empty reply from server
+curl: (52) Empty reply from server
+curl: (56) Recv failure: Connection reset by peer
+curl: (52) Empty reply from server
+curl: (56) Recv failure: Connection reset by peer
+healthy after 2.792289846 s
