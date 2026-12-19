@@ -60,7 +60,13 @@ def main():
     ap.add_argument("--base", default="http://127.0.0.1:18080")
     ap.add_argument("--out")
     ap.add_argument("--headed", action="store_true")
+    ap.add_argument("--stage4-compat", action="store_true",
+                    help="stage-4 service: ignore null amended_day/withdrawn_day/accepted_until; late scans")
     a = ap.parse_args()
+    if a.stage4_compat:
+        import s1lib as _s1c
+        _s1c.STRIP_S4 = True
+        _s1c.STAGE4 = True
     from playwright.sync_api import sync_playwright
     c = Client(a.base)
     if c.health_wait(60) is None:

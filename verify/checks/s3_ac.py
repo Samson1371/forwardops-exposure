@@ -1280,7 +1280,13 @@ def main():
     ap.add_argument("--steps", type=int, default=250)
     ap.add_argument("--out")
     ap.add_argument("--fake", action="store_true", help="self-check of this script against s3_fake (not evidence)")
+    ap.add_argument("--stage4-compat", action="store_true",
+                    help="stage-4 service: ignore null amended_day/withdrawn_day/accepted_until; late scans")
     a = ap.parse_args()
+    if a.stage4_compat:
+        import s1lib as _s1c
+        _s1c.STRIP_S4 = True
+        _s1c.STAGE4 = True
     if a.fake:
         from s3_fake import FakeClient
         global Client

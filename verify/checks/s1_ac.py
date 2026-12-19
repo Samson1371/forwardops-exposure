@@ -368,7 +368,11 @@ def g_order(c, rec, a):
     r = ctx.tokens({"team_id": "t2", "token": ctx.tok["ops"], "day": 9})
     rec.expect("AC-1.19", "tokens taken token at stale day -> stale_time", r, 409, "stale_time")
     r = ctx.scan("d1", 9, {"libz": "9.9.9"})
-    rec.expect("AC-1.19", "scan unknown release at stale day -> stale_time", r, 409, "stale_time")
+    import s1lib as _s1
+    if _s1.STAGE4:
+        rec.note("AC-1.19", "scan unknown release one day back", f"stage 4 (AC-4.11 late scans): {r.short()}")
+    else:
+        rec.expect("AC-1.19", "scan unknown release at stale day -> stale_time", r, 409, "stale_time")
     ctx.must(ctx.advisory("A1", "libz", [{"introduced": None, "fixed": "1.1.0"}], day=10), 201, "adv")
     r = ctx.advisory("A1", "libz", [{"introduced": None, "fixed": "1.1.0"}], day=9)
     rec.expect("AC-1.19", "advisory already_exists at stale day -> stale_time", r, 409, "stale_time")
@@ -469,7 +473,11 @@ def g_days(c, rec, a):
         ("tokens", lambda: ctx.tokens({"team_id": "t1", "token": "n-" + key(), "day": 9})),
         ("plan", lambda: ctx.plan(9, 5)),
     ]
+    import s1lib as _s1
     for desc, f in stale:
+        if desc == "scan" and _s1.STAGE4:
+            rec.note("AC-1.12", "scan one day back", f"stage 4 (AC-4.11 late scan, changes nothing now): {f().short()}")
+            continue
         rec.expect("AC-1.12", f"stale {desc} -> 409 stale_time", f(), 409, "stale_time")
     rec.ok("AC-1.12", "stale requests changed nothing (snapshot equal)", ctx.snapshot() == snap, "equal",
            "differs")
@@ -1847,7 +1855,13 @@ def main():
                     help="run the stage-1 checks against a stage-2 service (ignore ecosystem: plain)")
     ap.add_argument("--stage3-compat", action="store_true",
                     help="also ignore via and requires: [] (stage-3 service)")
+    ap.add_argument("--stage4-compat", action="store_true",
+                    help="stage-4 service: ignore null amended_day/withdrawn_day/accepted_until; late scans")
     a = ap.parse_args()
+    if a.stage4_compat:
+        import s1lib as _s1c
+        _s1c.STRIP_S4 = True
+        _s1c.STAGE4 = True
     if a.stage2_compat:
         import s1lib
         s1lib.STRIP_PLAIN_ECO = True

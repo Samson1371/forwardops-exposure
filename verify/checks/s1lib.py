@@ -29,6 +29,23 @@ STRIP_PLAIN_ECO = False
 # s3_ac.py checks both fields itself. The raw text (R.text) is kept as the service sent it.
 STRIP_S3 = False
 
+# Stage-4 compatibility (set by --stage4-compat): parsed bodies drop "amended_day": null, "withdrawn_day": null
+# (every advisory record shows them) and "accepted_until": null (every exposure record), so stage-1..3
+# expectations apply to a stage-4 service. s4_ac.py checks the fields itself. R.text is kept as sent.
+STRIP_S4 = False
+# Stage 4 accepts scans up to 14 days below the highest day (AC-4.11): stage-1 checks of a stale *scan*
+# one day back are recorded as notes (superseded for scans); s4_ac.py checks the 14/15 window.
+STAGE4 = False
+S4_KEYS = ("amended_day", "withdrawn_day", "accepted_until")
+
+
+def strip_s4(o):
+    if isinstance(o, dict):
+        return {k: strip_s4(v) for k, v in o.items() if not (k in S4_KEYS and v is None)}
+    if isinstance(o, list):
+        return [strip_s4(v) for v in o]
+    return o
+
 
 def strip_s3(o):
     if isinstance(o, dict):
@@ -129,6 +146,8 @@ class Client:
             b = strip_plain_eco(b)
         if STRIP_S3 and b is not None:
             b = strip_s3(b)
+        if STRIP_S4 and b is not None:
+            b = strip_s4(b)
         with self.lock:
             self.lat.setdefault(endpoint_of(method, path), []).append(ms)
         return R(status, b, text, ms, method, path)

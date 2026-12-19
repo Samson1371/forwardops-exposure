@@ -1388,7 +1388,13 @@ def main():
     ap.add_argument("--out")
     ap.add_argument("--stage3-compat", action="store_true",
                     help="run the stage-2 checks against a stage-3 service (ignore via and requires: [])")
+    ap.add_argument("--stage4-compat", action="store_true",
+                    help="stage-4 service: ignore null amended_day/withdrawn_day/accepted_until; late scans")
     a = ap.parse_args()
+    if a.stage4_compat:
+        import s1lib as _s1c
+        _s1c.STRIP_S4 = True
+        _s1c.STAGE4 = True
     if a.stage3_compat:
         s1lib.STRIP_S3 = True
     c = Client(a.base)
