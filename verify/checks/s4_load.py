@@ -48,6 +48,7 @@ def main():
     ap.add_argument("--accepts-per-day", type=int, default=3)
     ap.add_argument("--rule4-sample", type=int, default=30)
     ap.add_argument("--model-every", type=int, default=45)
+    ap.add_argument("--import-repeats", type=int, default=1, help="import the volume export this many times in all")
     ap.add_argument("--out")
     a = ap.parse_args()
     rnd = random.Random(a.seed)
@@ -344,6 +345,13 @@ def main():
                  ctx.raw_reads(as_of=k[0], known=k[1], deps=False)) for k in probe}
     rec.ok("AC-4.20", "after import at volume: sampled as_of, (as_of, known) and current reads == exporter",
            after == probe, "equal", [k for k in probe if probe[k] != after[k]])
+    if a.import_repeats > 1:
+        more = [c.call("POST", "/_test/import", raw=r.text, timeout=30) for _ in range(a.import_repeats - 1)]
+        ms = [round(ri.ms)] + [round(x.ms) for x in more]
+        rec.ok("AC-4.22", f"import at volume repeated {len(ms)} times, each within 10 s -> 204",
+               all(x.status == 204 for x in more) and max(ms) < 10000, "every one 204 <10000 ms",
+               f"{ms} ms (max {max(ms)}, median {sorted(ms)[len(ms) // 2]})")
+        print(f"import ms {ms}", flush=True)
     if a.container:
         subprocess.run(["docker", "kill", a.container], capture_output=True)
         subprocess.run(["docker", "start", a.container], capture_output=True)
