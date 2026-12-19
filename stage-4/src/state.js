@@ -22,10 +22,6 @@ function packageKey(ecosystem, name) {
   return `${ecosystem}/${name}`;
 }
 
-function pairKey(deploymentId, advisoryId) {
-  return `${deploymentId}\n${advisoryId}`;
-}
-
 /**
  * Which day a read shows and what it may see: `day` is the day read; `cutoff` the sequence
  * number of the first request it must not see (Infinity: everything accepted so far); `now`
@@ -62,6 +58,7 @@ class State {
     // Per package: the advisories not withdrawn, and a count of changes to what they cover.
     this.liveByPackage = new Map();
     this.coverageChanges = new Map();
+    // Deployment id -> advisory id -> [{from, until}].
     this.acceptances = new Map();
     this.plans = new Map();
     this.idempotency = new Map();
@@ -304,7 +301,7 @@ class State {
     dep.scans.splice(at, 0, scan);
     if (at === dep.scans.length - 1) this.runNow(dep, scan, incoming);
     dep.last_scan_day = dep.scans[dep.scans.length - 1].day;
-    if (day < this.highestDay) this.rebuild(dep);
+    if (day < this.highestDay) this.rebuild(dep, at);
     else dep.timeline.applyScan(scan, (key) => this.allAdvisoriesFor(key), day, this.seq);
     return dep;
   }
@@ -351,21 +348,32 @@ class State {
   }
 
   /**
-   * Works out a deployment's exposures again from every moment that concerns it: its scans,
-   * and the publication, amendments and withdrawal of every advisory of a package it ran.
+   * Works out a deployment's exposures again after a late scan, `dep.scans[at]` of day D,
+   * from every moment that concerns it: its scans, and the publication, amendments and
+   * withdrawal of every advisory of a package it ran. Only scans come late, so every other
+   * moment of day D or before came before this one: the timeline as it stood at the end of
+   * day D is what those moments build, and only the late scan and later days are applied.
    * The records it had are kept for reads of what was known before this request.
    */
-  rebuild(dep) {
-    dep.archives.push({ seq: this.seq, records: dep.timeline.records });
-    const moments = dep.scans.map((scan) => ({ day: scan.day, seq: scan.seq, scan }));
+  rebuild(dep, at) {
+    // A read of what was known reads the records of before the first late scan at or after
+    // its cutoff (see recordsFor), and every cutoff is where the highest day rose. So of the
+    // late scans between two rises, only the first one's records can ever be read.
+    const last = dep.archives[dep.archives.length - 1];
+    const lastRise = this.raises.length > 0 ? this.raises[this.raises.length - 1].seq : 0;
+    if (!last || last.seq < lastRise) dep.archives.push({ seq: this.seq, records: dep.timeline.records });
+    const { day } = dep.scans[at];
+    const moments = dep.scans.slice(at).map((scan) => ({ day: scan.day, seq: scan.seq, scan }));
     for (const key of dep.ran) {
       for (const advisory of this.allAdvisoriesFor(key)) {
-        for (const revision of advisory.revisions) moments.push({ day: revision.day, seq: revision.seq, advisory });
-        if (advisory.withdrawn) moments.push({ ...advisory.withdrawn, advisory });
+        for (const revision of advisory.revisions) {
+          if (revision.day > day) moments.push({ day: revision.day, seq: revision.seq, advisory });
+        }
+        if (advisory.withdrawn && advisory.withdrawn.day > day) moments.push({ ...advisory.withdrawn, advisory });
       }
     }
     moments.sort((a, b) => (a.day - b.day) || (a.seq - b.seq));
-    const timeline = new Timeline(dep.deployment_id);
+    const timeline = dep.timeline.asOfEndOf(day, at > 0 ? dep.scans[at - 1] : null);
     const advisoriesFor = (key) => this.allAdvisoriesFor(key);
     for (const moment of moments) {
       if (moment.scan) timeline.applyScan(moment.scan, advisoriesFor, moment.day, moment.seq);
@@ -395,15 +403,19 @@ class State {
   // --- accepted risk ------------------------------------------------------------------
 
   addAcceptance(depId, advisoryId, from, until) {
-    const id = pairKey(depId, advisoryId);
-    if (!this.acceptances.has(id)) this.acceptances.set(id, []);
-    this.acceptances.get(id).push({ from, until });
+    if (!this.acceptances.has(depId)) this.acceptances.set(depId, new Map());
+    const byAdvisory = this.acceptances.get(depId);
+    if (!byAdvisory.has(advisoryId)) byAdvisory.set(advisoryId, []);
+    byAdvisory.get(advisoryId).push({ from, until });
   }
 
   /** The highest `until` among the acceptances of the pair covering `day`, or null. */
   acceptedUntil(depId, advisoryId, day) {
+    // Plans ask this of every open exposure, and most deployments have no acceptances.
+    const byAdvisory = this.acceptances.get(depId);
+    if (byAdvisory === undefined) return null;
     let until = null;
-    for (const acceptance of this.acceptances.get(pairKey(depId, advisoryId)) || NO_RECORDS) {
+    for (const acceptance of byAdvisory.get(advisoryId) || NO_RECORDS) {
       if (acceptance.from <= day && day <= acceptance.until && (until === null || acceptance.until > until)) {
         ({ until } = acceptance);
       }
@@ -419,9 +431,10 @@ class State {
    */
   weightOn(dep, exposure, day, criticality, exploitedDay) {
     if (this.acceptedUntil(dep.deployment_id, exposure.advisory_id, day) !== null) return 0;
-    let weight = criticality * exposure.advisory.severityOn(day);
+    const severity = exposure.advisory.severityOn(day);
+    let weight = criticality * severity;
     if (exploitedDay !== null && exploitedDay <= day) weight *= 10;
-    if (day > exposure.fixByOn(day)) weight *= 5;
+    if (day > exposure.opened_day + fixByOffset(severity)) weight *= 5;
     return weight;
   }
 

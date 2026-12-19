@@ -69,16 +69,23 @@ function parseTarget(rawUrl) {
 }
 
 /**
- * Readies, between requests, the work any plan of the app's state starts with (see
- * Preparation in policy.js), a deployment per turn of the event loop, so a request that
- * arrives meanwhile waits at most one deployment's work. Restarted after every change.
+ * Readies, while no request is in flight, the work any plan of the app's state starts with
+ * (see Preparation in policy.js), a deployment per turn of the event loop, so a request that
+ * arrives meanwhile waits at most one deployment's work. Restarted after every change. With
+ * 50 requests in flight a step between every few of them would add up to most of a second.
  */
 function preparingAhead(app) {
   let job = null;
   let stepping = false;
   let timer = null;
   let stamp = null;
+  let inFlight = 0;
+  const idle = () => inFlight === 0 && timer === null;
   const step = () => {
+    if (!idle()) {
+      stepping = false;
+      return;
+    }
     try {
       stepping = job !== null && job.step();
     } catch (err) {
@@ -90,8 +97,7 @@ function preparingAhead(app) {
     else job = null;
   };
   const start = () => {
-    timer = null;
-    if (!stepping && job) {
+    if (!stepping && job && idle()) {
       stepping = true;
       setImmediate(step);
     }
@@ -103,11 +109,21 @@ function preparingAhead(app) {
       if (now !== stamp) {
         stamp = now;
         clearTimeout(timer);
-        timer = setTimeout(start, RELEASES_SETTLE_MS);
+        timer = setTimeout(() => {
+          timer = null;
+          start();
+        }, RELEASES_SETTLE_MS);
         timer.unref();
-      } else if (!timer) {
+      } else {
         start();
       }
+    },
+    requestStarted() {
+      inFlight += 1;
+    },
+    requestEnded() {
+      inFlight -= 1;
+      start();
     },
   };
 }
@@ -142,6 +158,8 @@ function createService({ dataDir, policy }) {
   }
 
   const server = http.createServer((req, res) => {
+    ahead.requestStarted();
+    res.on('close', () => ahead.requestEnded());
     const chunks = [];
     let size = 0;
     req.on('error', () => {});
@@ -184,4 +202,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { createService };
+module.exports = { createService, preparingAhead };

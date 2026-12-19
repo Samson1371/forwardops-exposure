@@ -42,12 +42,39 @@ function parseJson(text) {
 /** JSON text with object keys sorted, so equal parsed documents give equal strings. */
 function canonical(value) {
   if (value instanceof FloatLiteral) return `f${value.source}`;
+  // Much of a journal entry (a scan's package list) is in key order already, and
+  // JSON.stringify writes that part the same way, many times faster.
+  if (inKeyOrder(value)) return JSON.stringify(value);
   if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
   if (value !== null && typeof value === 'object') {
     const keys = Object.keys(value).sort();
     return `{${keys.map((k) => `${JSON.stringify(k)}:${canonical(value[k])}`).join(',')}}`;
   }
   return JSON.stringify(value);
+}
+
+/**
+ * Whether JSON.stringify writes `value` as canonical does: only strings, numbers, booleans,
+ * null, arrays without gaps, and plain objects with their keys in sorted order.
+ */
+function inKeyOrder(value) {
+  if (value === null) return true;
+  const type = typeof value;
+  if (type === 'string' || type === 'number' || type === 'boolean') return true;
+  if (type !== 'object') return false;
+  if (Array.isArray(value)) {
+    for (let i = 0; i < value.length; i += 1) {
+      if (value[i] === undefined || !inKeyOrder(value[i])) return false;
+    }
+    return true;
+  }
+  if (Object.getPrototypeOf(value) !== Object.prototype) return false;
+  const keys = Object.keys(value);
+  for (let i = 1; i < keys.length; i += 1) if (!(keys[i - 1] < keys[i])) return false;
+  for (const key of keys) {
+    if (value[key] === undefined || !inKeyOrder(value[key])) return false;
+  }
+  return true;
 }
 
 function fail(message) {

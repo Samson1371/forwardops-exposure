@@ -128,7 +128,7 @@ class ExposureRecord {
 
   /** The fix-by day with the advisory's severity now, which plans weigh. */
   get fix_by() {
-    return this.fixByOn(Infinity);
+    return this.opened_day + fixByOffset(this.advisory.severity);
   }
 
   fixByOn(day) {
@@ -149,6 +149,14 @@ class ExposureRecord {
     return this.opened_day <= day && (this.closed_day === null || this.closed_day > day);
   }
 
+  /** A copy as it stood at the end of `day`, on or after the day it opened. */
+  asOfEndOf(day) {
+    const copy = Object.assign(Object.create(ExposureRecord.prototype), this);
+    if (copy.closed_day !== null && copy.closed_day > day) copy.closed_day = null;
+    copy.changes = this.changes.filter((change) => change.day <= day);
+    return copy;
+  }
+
   /** Records what the deployment runs from `day` on; a later change of the same day wins. */
   note(day, version, via) {
     const last = this.latest;
@@ -161,6 +169,12 @@ class ExposureRecord {
 
 function sameList(a, b) {
   return a.length === b.length && a.every((item, i) => item === b[i]);
+}
+
+/** Whether two `via` lists (undefined: none) name the same packages. */
+function sameVia(a, b) {
+  if (a === b) return true;
+  return sameList(a || [], b || []);
 }
 
 /**
@@ -178,18 +192,52 @@ class Timeline {
     this.records = [];
   }
 
-  /** A scan at moment (day, seq): `advisoriesFor(key)` lists every advisory of a package. */
+  /**
+   * A scan at moment (day, seq): `advisoriesFor(key)` lists every advisory of a package.
+   * Only packages the scan changes are checked again. A package it runs at the same entry
+   * as the scan before holds the same exposures, since every change of an advisory since
+   * then was checked at its own moment; only a new `via` is noted on them.
+   */
   applyScan(scan, advisoriesFor, day, seq) {
+    const previous = this.scan;
     this.scan = scan;
-    const checked = new Set();
-    for (const key of scan.packages.keys()) {
-      for (const advisory of advisoriesFor(key)) {
-        checked.add(advisory.advisory_id);
-        this.check(advisory, day, seq);
+    for (const [key, entry] of scan.packages) {
+      if (previous && previous.packages.get(key) === entry) {
+        const via = scan.via.get(key);
+        if (!sameVia(previous.via.get(key), via)) this.noteVia(advisoriesFor(key), day, entry.text, via || []);
+        continue;
       }
+      for (const advisory of advisoriesFor(key)) this.check(advisory, day, seq);
     }
+    if (!previous) return;
     for (const record of [...this.held.values()]) {
-      if (!checked.has(record.advisory_id)) this.check(record.advisory, day, seq);
+      if (!scan.packages.has(record.key)) this.check(record.advisory, day, seq);
+    }
+  }
+
+  /**
+   * The timeline as it stood at the end of `day`, running `scan` (the last scan of a day up
+   * to `day`): the same as built from the moments up to then. A record closed by then never
+   * changes again, so it is shared; the others are copied, so this timeline's records stay
+   * as they are for reads of what was known before.
+   */
+  asOfEndOf(day, scan) {
+    const timeline = new Timeline(this.deploymentId);
+    timeline.scan = scan;
+    for (const record of this.records) {
+      if (record.opened_day > day) continue;
+      const kept = record.closed_day !== null && record.closed_day <= day ? record : record.asOfEndOf(day);
+      timeline.records.push(kept);
+      if (kept.closed_day === null) timeline.held.set(kept.advisory_id, kept);
+    }
+    return timeline;
+  }
+
+  /** Notes a new `via` on the exposures holding to `advisories` (all of one package). */
+  noteVia(advisories, day, version, via) {
+    for (const advisory of advisories) {
+      const record = this.held.get(advisory.advisory_id);
+      if (record) record.note(day, version, via);
     }
   }
 

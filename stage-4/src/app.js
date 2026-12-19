@@ -621,6 +621,12 @@ const READS = [
   },
 ];
 
+/** Whether `rawBody` is the same JSON as the remembered request's body (§4). */
+function sameBody(earlier, rawBody) {
+  if (earlier.canon === null) earlier.canon = v.canonical(earlier.rawBody);
+  return earlier.canon === v.canonical(rawBody);
+}
+
 function matchPath(pattern, segments) {
   if (pattern.length !== segments.length) return null;
   const params = {};
@@ -710,10 +716,9 @@ class App {
     state.changed();
     if (!state.idempotency.has(callerKey)) state.idempotency.set(callerKey, new Map());
     const keys = state.idempotency.get(callerKey);
-    const canon = v.canonical(rawBody);
     const earlier = keys.get(key);
     if (earlier) {
-      if (earlier.path === path && earlier.canon === canon) return { response: respond(earlier.status, earlier.body) };
+      if (earlier.path === path && sameBody(earlier, rawBody)) return { response: respond(earlier.status, earlier.body) };
       return { response: conflict('idempotency_key_reuse', 'this key was used for a different request') };
     }
     let response;
@@ -731,7 +736,10 @@ class App {
       if (response.status < 300) state.acceptDay(body.day);
     }
     const remembered = stage < CURRENT_STAGE ? earlierStageView(response.body, ADDED_SINCE[stage]) : response.body;
-    keys.set(key, { path, canon, status: response.status, body: remembered });
+    // The body's canonical form is worked out only if the key comes again: most never do.
+    keys.set(key, {
+      path, rawBody, canon: null, status: response.status, body: remembered,
+    });
     const entry = { t: 'm', c: callerKey, p: path, k: key, b: rawBody };
     if (context.upgrades) entry.u = context.upgrades;
     if (stage < CURRENT_STAGE) {
@@ -841,10 +849,15 @@ class App {
     }
     v.expectObject(doc, 'document', ['format', 'version', 'entries', 'checksum']);
     if (doc.format !== EXPORT_FORMAT || !Object.prototype.hasOwnProperty.call(EXPORT_DOMAINS, doc.version)
-        || !Array.isArray(doc.entries) || typeof doc.checksum !== 'string'
-        || doc.checksum !== checksumOf(EXPORT_DOMAINS[doc.version], doc.entries)) {
+        || !Array.isArray(doc.entries) || typeof doc.checksum !== 'string') {
       v.fail('document was not produced by this service');
     }
+    // A current document's entries are kept as they are, so the ledger that checks its
+    // checksum is the one the imported state exports from.
+    const current = doc.version === EXPORT_VERSION;
+    const ledger = current ? new ExportLedger(EXPORT_DOMAINS[EXPORT_VERSION], doc.entries) : null;
+    const checksum = current ? ledger.checksum() : checksumOf(EXPORT_DOMAINS[doc.version], doc.entries);
+    if (doc.checksum !== checksum) v.fail('document was not produced by this service');
     // An earlier stage's document holds requests its service completed: their repeats keep
     // its responses (spec stages 2 to 4, "Upgrades").
     const entries = doc.version < EXPORT_VERSION ? doc.entries.map(markStage(doc.version)) : doc.entries;
@@ -854,7 +867,7 @@ class App {
     } catch (_err) {
       v.fail('document does not describe a valid state');
     }
-    this.install(entries, state);
+    this.install(entries, state, ledger);
     return respond(204, null);
   }
 
@@ -862,11 +875,12 @@ class App {
     this.install(entries, App.replay(entries, this.planner));
   }
 
-  install(entries, state) {
-    this.journal.rewrite(entries);
+  install(entries, state, ledger = null) {
+    const kept = ledger || new ExportLedger(EXPORT_DOMAINS[EXPORT_VERSION], entries);
+    this.journal.rewrite(entries, kept.texts);
     this.state = state;
     this.entries = entries.slice();
-    this.ledger = new ExportLedger(EXPORT_DOMAINS[EXPORT_VERSION], entries);
+    this.ledger = kept;
   }
 }
 

@@ -109,12 +109,15 @@ class Journal {
     return released;
   }
 
-  /** Atomically replaces the journal with `entries` (reset and import). */
-  rewrite(entries) {
+  /**
+   * Atomically replaces the journal with `entries` (reset and import). `texts`, when given,
+   * are the entries' JSON texts, already written out.
+   */
+  rewrite(entries, texts = entries.map((entry) => JSON.stringify(entry))) {
     const released = this.drain();
     const temp = `${this.file}.tmp`;
     const fd = fs.openSync(temp, 'w');
-    fs.writeSync(fd, entries.map((entry) => `${JSON.stringify(entry)}\n`).join(''));
+    fs.writeSync(fd, texts.length > 0 ? `${texts.join('\n')}\n` : '');
     fs.fsyncSync(fd);
     fs.closeSync(fd);
     fs.closeSync(this.fd);
