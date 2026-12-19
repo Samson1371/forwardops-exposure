@@ -81,7 +81,7 @@ class Ctx4(Ctx3):
         self.keyed = []         # (path, who, key, body, R) of every keyed POST made through post()
 
     def post(self, path, body, who, k=None, nokey=False, raw=None):
-        kk = None if nokey else (k or key())
+        kk = None if nokey else (key() if k is None else k)     # k="" sends an empty header
         if raw is not None:
             return self.c.call("POST", path, token=self.tok[who], key=kk, raw=raw)
         r = self.c.call("POST", path, body, token=self.tok[who], key=kk)
@@ -798,7 +798,7 @@ def g_failup(c, rec, a):
     m(ctx.scan("d1", 1, [E(W, "libz", "1.2.0")]), 200, "d1")
     m(ctx.scan("d2", 1, [E(W, "libz", "1.0.0")]), 200, "d2")
     m(ctx.advisory("A1", W, "libz", [rg(None, "1.5.0")], sev=70, day=1), 201, "A1")
-    want = {("d1", W, "libz", "1.5.0"), ("d2", W, "libz", "1.5.0")}
+    want = {("d1", W, "libz"), ("d2", W, "libz")}     # any closing release (1.5.0 or 2.0.0) is legal
     ups = plan_check4(ctx, rec, 2, 1, "plan day 2, 1 slot")
     before = ctx.raw_reads()
     m(ctx.release(W, "zz", "1.0.0", 3), 201, "day 3, no scan carries the plan out")
@@ -810,8 +810,9 @@ def g_failup(c, rec, a):
     rec.ok("AC-4.17", "state == model (the plan assumed nothing)", not dd, "equal", dd)
     ups2 = plan_check4(ctx, rec, 3, 1, "plan day 3, 1 slot: may plan the same upgrade again")
     rec.ok("AC-4.17", "the next plan plans the not-carried-out upgrade again (one wren slot, rule 4)",
-           ups and ups2 and {(u["deployment_id"], u["ecosystem"], u["package"], u["version"]) for u in ups2} <= want and
-           ups2, sorted(want), (ups, ups2))
+           ups and ups2 and {(u["deployment_id"], u["ecosystem"], u["package"]) for u in ups} == want ==
+           {(u["deployment_id"], u["ecosystem"], u["package"]) for u in ups2} and
+           all(u["version"] in ("1.5.0", "2.0.0") for u in ups + ups2), sorted(want), (ups, ups2))
     m(ctx.scan("d2", 4, [E(W, "libz", "1.0.0")]), 200, "scanner reports no change")
     dd = ctx.diff4()
     rec.ok("AC-4.17", "a scan that reports no change keeps the exposure (opened_day 1)", not dd, "equal", dd)
@@ -1290,7 +1291,7 @@ def g_restart(c, rec, a):
     H = ctx.m.H
     ctx.must(ctx.advisory("A5", W, "libz", [rg(None, None)], sev=70, day=H), 201, "A5")
     steps = [("amendment", "/advisories/A5/amendments", {"day": H, "severity": 99}, "feed"),
-             ("exploited with since", "/advisories/A5/exploited", {"day": H, "since": H - 1}, "feed"),
+             ("exploited with since", "/advisories/A5/exploited", {"day": H, "since": H}, "feed"),
              ("late scan", "/deployments/d2/scans", {"day": H - 3, "packages": [E(W, "libz", "1.2.0")]}, "scanner"),
              ("acceptance", "/acceptances", {"deployment_id": "d3", "advisory_id": "A5", "until": H + 3, "day": H},
               "t2"),
@@ -1302,7 +1303,7 @@ def g_restart(c, rec, a):
             if desc == "amendment":
                 ctx.m.ev_amend("A5", H, None, 99)
             elif desc.startswith("exploited"):
-                ctx.m.ev_exploited("A5", H, H - 1)
+                ctx.m.ev_exploited("A5", H, H)
             elif desc == "late scan":
                 ctx.m.ev_scan("d2", H - 3, body["packages"])
             elif desc == "acceptance":
