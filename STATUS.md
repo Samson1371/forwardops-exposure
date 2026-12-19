@@ -1,7 +1,7 @@
 # STATUS.md
 Owner: Lead. Updated after every report.
 Started: 2026-12-16 22:38 UTC (stage 1 job); stage 2 job 2026-12-17 04:32 UTC; stage 3 job 2026-12-18 04:17 UTC; stage 4 job 2026-12-19 03:46 UTC   Deadline: none given
-Now: stage 4 checks PASS at 360bdd9 (VERIFY PASS + REVIEW OK); tuning round 1 of 3 ordered. Tag stage-4-pass goes on the best passing version after tuning (360bdd9 is the fallback).
+Now: stage 4 tuning round 1: TUNE-CHECK 1 at 2513638 (REVIEW OK 22:45 at 03e45ff), waiting on the Verifier (VERIFY-4-T1, fresh seeds 401-403 vs 360bdd9). Tag stage-4-pass goes on the best passing version after tuning (360bdd9 is the fallback).
 
 ## Stages
 | Stage | State | Opened (UTC) | Passed (UTC) | Pass commit | Tag |
@@ -24,6 +24,7 @@ Now: stage 4 checks PASS at 360bdd9 (VERIFY PASS + REVIEW OK); tuning round 1 of
 ## Tuning rounds (stage 4, max 3)
 | Round | Commit | Seeds tuned on | Fresh seeds | Score per profile | Checks still pass |
 |---|---|---|---|---|---|
+| 1 | 2513638 (0.2 value discount: unconfirmed upgrades 14 d, idle teams 4 d; weighted only) | 101-110 (Developer: standard 62.7->66.6, shared 70.3->72.8, staggered 70.2->73.4, interrupted 66.9->69.9, mean 67.5->70.7) | 401-403 pending (Verifier) | pending | REVIEW OK (review/REVIEW-4-T1.md); VERIFY pending |
 
 ## Check rounds
 | Stage | Attempt | Commit | Verifier | Reviewer |
@@ -46,7 +47,8 @@ Now: stage 4 checks PASS at 360bdd9 (VERIFY PASS + REVIEW OK); tuning round 1 of
 | Reviewer + Verifier | CHECK stage 4 attempt 1: REVIEW OK 06:16, VERIFY FAIL 12:11 | 20d89b2 | 2026-12-19 05:58 | closed |
 | Developer | FIX stage 4 attempt 1 (AC-4.22 dense plans, import time); cleared to use the machine | 20d89b2 | 2026-12-19 12:13 | 17:32 resent after Developer session restart; READY 17:41 at 360bdd9 (dense W=50 max 842 ms; import 3.1-4.0 s; SIGKILL restart 4.6-4.8 s; slowest write 603 ms) | closed |
 | Reviewer + Verifier | CHECK stage 4 attempt 2: REVIEW OK 17:51, VERIFY PASS 21:12 | 360bdd9 | 2026-12-19 17:45 | closed |
-| Developer | TUNING round 1 (commit to stage-4/, pre-check) | 360bdd9 | 2026-12-19 21:15 | |
+| Developer | TUNING round 1 (commit to stage-4/, pre-check): TUNING READY at 2513638; told to run nothing during TUNE-CHECK 1 | 360bdd9 | 2026-12-19 21:15 | closed |
+| Reviewer + Verifier | TUNE-CHECK 1 (tuned vs 360bdd9, fresh seeds 401-403): REVIEW OK 22:45 at 03e45ff; VERIFY pending | 2513638 | 2026-12-19 22:40 | |
 | Developer | PREP tuning round 1: TUNING READY 07:56 (tmp-dev/tune, weighted only: unreported-upgrade and idle-team discounts; 6 new tests; in-process seeds 101-106 means standard 68.3, shared 73.7, staggered 73.6, interrupted 70.5); held until verdict | 20d89b2 | 2026-12-19 06:01 | closed |
 | All seats | ORDER: nobody but the Verifier touches Docker/WSL until the verdict | | 2026-12-19 06:36 | |
 | Reviewer | PREP REVIEW tuning round 1: DONE 09:15 at dba04b1, no blocking; N1 confirm-by-scan rule, N2 fresh seeds, N3 LF (forwarded to Developer) | tmp-dev/tune | 2026-12-19 09:14 | closed |
