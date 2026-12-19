@@ -1,6 +1,8 @@
 'use strict';
 
-const { compareStrings, firstIndexNewerThan, fixByOffset } = require('./state');
+const {
+  compareStrings, firstIndexNewerThan, fixByOffset, packageKey,
+} = require('./state');
 const { compareVersions } = require('./versions');
 const {
   Catalogue, allowedAlone, singleUpgrades, brokenRequirement, holdsAdding, searchUpgradeSet, smallestUpgradeSet,
@@ -39,6 +41,18 @@ const PREPARATION = Symbol('preparation');
 const NEW_SLOT_RANK = 1e15;
 
 const NO_UPGRADES = new Map();
+
+// A planned upgrade that no scan has reported since was either not made (a team may fail to)
+// or made and reported late (a scan may be up to 14 days late): planning it again is worth
+// only this share of a fresh upgrade, for this many days after it was planned. These four
+// constants were chosen on world_4 seeds 101-103 and checked on 101-110 (OBJ-4.1).
+const UNCONFIRMED_VALUE_SHARE = 0.2;
+const UNCONFIRMED_DAYS = 14;
+// A team whose latest plan of the last TEAM_IDLE_DAYS days upgraded at least
+// TEAM_IDLE_EVIDENCE of its deployments, none reported since, is likely unable to make
+// upgrades for now: its deployments' upgrades are valued as unconfirmed ones.
+const TEAM_IDLE_DAYS = 4;
+const TEAM_IDLE_EVIDENCE = 2;
 
 // --- which versions each advisory covers ----------------------------------------------------
 
@@ -460,10 +474,34 @@ class Planning {
         const until = this.acceptedUntil(dep, exposure);
         return until === null ? `${exposure.advisory_id}@${exposure.fix_by}` : `${exposure.advisory_id}@${exposure.fix_by}~${until}`;
       }).join('\n');
-      const id = `${key}\n${dep.criticality}\n${this.horizon(dep)}\n${open}`;
-      if (!this.sharedValues.has(id)) this.sharedValues.set(id, packageValues(this, dep, key, exposures));
+      const share = this.isTeamIdle(dep) || this.isUnconfirmed(dep, key) ? UNCONFIRMED_VALUE_SHARE : 1;
+      const id = `${key}\n${dep.criticality}\n${this.horizon(dep)}\n${share}\n${open}`;
+      if (!this.sharedValues.has(id)) {
+        this.sharedValues.set(id, scaledValues(packageValues(this, dep, key, exposures), share));
+      }
       return this.sharedValues.get(id);
     });
+  }
+
+  /**
+   * Whether a plan of the last UNCONFIRMED_DAYS days upgraded the deployment's `key` and no
+   * scan of the deployment has been dated after that plan: the upgrade may have been made and
+   * not reported yet, or the team may not be able to make upgrades for now.
+   */
+  isUnconfirmed(dep, key) {
+    if (!this.unconfirmed) this.unconfirmed = unconfirmedUpgrades(this.state, this.day);
+    const keys = this.unconfirmed.get(dep.deployment_id);
+    return keys !== undefined && keys.has(key);
+  }
+
+  /**
+   * Whether the deployment's team seems unable to make upgrades for now: the latest plan of
+   * the last TEAM_IDLE_DAYS days that upgraded at least TEAM_IDLE_EVIDENCE of its
+   * deployments has none of them scanned since.
+   */
+  isTeamIdle(dep) {
+    if (!this.idleTeams) this.idleTeams = idleTeams(this.state, this.day);
+    return this.idleTeams.has(dep.team_id);
   }
 
   /** Value of moving `key` to `release` on the deployment. */
@@ -719,6 +757,56 @@ function packageValues(planning, dep, key, exposures) {
     covering[i] = runningCovering;
   }
   return { matrix, value, covering };
+}
+
+/**
+ * Deployment id -> package keys planned in the last UNCONFIRMED_DAYS days and not scanned since.
+ * Only a scan dated after the plan's day confirms it, whenever it arrives: a late scan dated
+ * on or before that day shows the deployment before the upgrade, and one dated that day may
+ * have been taken before the upgrade was made. `last_scan_day` is the latest day scanned, so
+ * a late scan never moves it back.
+ */
+function unconfirmedUpgrades(state, day) {
+  const found = new Map();
+  for (let planned = Math.max(0, day - UNCONFIRMED_DAYS); planned < day; planned += 1) {
+    const plan = state.plans.get(planned);
+    if (!plan) continue;
+    for (const upgrade of plan.upgrades) {
+      const dep = state.deployments.get(upgrade.deployment_id);
+      if (dep.last_scan_day !== null && dep.last_scan_day > planned) continue;
+      if (!found.has(dep.deployment_id)) found.set(dep.deployment_id, new Set());
+      found.get(dep.deployment_id).add(packageKey(upgrade.ecosystem, upgrade.package));
+    }
+  }
+  return found;
+}
+
+/** Teams whose latest recent plan's upgrades all went unreported (see Planning.isTeamIdle). */
+function idleTeams(state, day) {
+  const decided = new Set();
+  const idle = new Set();
+  for (let planned = day - 1; planned >= Math.max(0, day - TEAM_IDLE_DAYS); planned -= 1) {
+    const plan = state.plans.get(planned);
+    if (!plan) continue;
+    const byTeam = new Map();
+    for (const upgrade of plan.upgrades) {
+      const dep = state.deployments.get(upgrade.deployment_id);
+      if (decided.has(dep.team_id)) continue;
+      if (!byTeam.has(dep.team_id)) byTeam.set(dep.team_id, new Set());
+      byTeam.get(dep.team_id).add(dep);
+    }
+    for (const [team, deps] of byTeam) {
+      if (deps.size < TEAM_IDLE_EVIDENCE) continue;
+      decided.add(team);
+      if ([...deps].every((dep) => dep.last_scan_day === null || dep.last_scan_day <= planned)) idle.add(team);
+    }
+  }
+  return idle;
+}
+
+function scaledValues(values, share) {
+  if (share === 1) return values;
+  return { ...values, value: values.value.map((v) => v * share) };
 }
 
 /**

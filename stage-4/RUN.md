@@ -74,6 +74,13 @@ Both policies leave an exposure accepted on the plan's day off what rule 4 must 
 `baseline` (the stage-4 starting policy) is the stage-3 starting policy without them, and
 `weighted` counts an accepted exposure's cost only after its acceptance ends.
 
+`weighted` also allows for upgrades that are made but not yet reported, and for upgrades that
+fail. If a plan from the last 14 days upgraded a package and the deployment has had no scan
+dated after that plan, the upgrade is valued at a fifth of its value. The same applies to
+every upgrade for a team whose latest plan in the last 4 days upgraded at least 2 of its
+deployments without any of them being scanned since (the team seems unable to upgrade for
+now). This leaves the slots for upgrades that will count.
+
 ## Reading the past
 
 `GET /exposures`, `GET /summary` and `GET /deployments/{deployment_id}` accept `as_of=<day>`
