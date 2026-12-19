@@ -71,7 +71,7 @@ Before each round I took a host snapshot: no node or python job of any seat was 
 
 On the quiet machine, stage-4 had 0 of 16 plans at 1 s or more, with a maximum of 854 ms. Every plan was 201, with rule 3 and rule 4 clean. B3's dense W=50 rows on the same image had a maximum of 743 ms. The control is the stage-3-pass service: it reads ≥ 1 s on 3 of 16 in the quiet rounds too. That puts the rig's run-to-run noise at about ±400 ms.
 
-Verdict for AC-4.22 dense: **PASS** under the CHECK's rule ("any plan ≥ 1 s on the AC-3.16b families with the default policy on a quiet machine is a FAIL"). The two stage-4 readings of 1,160 and 1,126 ms are recorded above and both fall in the non-quiet window. In attempt 1, 7 of 16 were ≥ 1 s (998-1,252 ms).
+Verdict for AC-4.22 dense: **PASS** under the CHECK's rule ("any plan ≥ 1 s on the AC-3.16b families with the default policy on a quiet machine is a FAIL"). The two stage-4 readings of 1,160 and 1,126 ms are recorded above and both fall in the non-quiet window. In attempt 1, 7 of 16 were at 1 s or more (max 1,252 ms).
 
 ### A2. 10 full-volume imports per policy (AC-4.22, within 10 s)
 
