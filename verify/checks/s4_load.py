@@ -49,6 +49,7 @@ def main():
     ap.add_argument("--rule4-sample", type=int, default=30)
     ap.add_argument("--model-every", type=int, default=45)
     ap.add_argument("--import-repeats", type=int, default=1, help="import the volume export this many times in all")
+    ap.add_argument("--keep-state", action="store_true", help="stop after the restart checks, leaving the volume state")
     ap.add_argument("--out")
     a = ap.parse_args()
     rnd = random.Random(a.seed)
@@ -365,6 +366,13 @@ def main():
         rec.expect("AC-4.23", "last day still planned after restart", ctx.plan(a.days - 1, 5), 409, "already_planned")
         r = ctx.scan(deps[0][0], H - LATE, [])
         rec.expect("AC-4.23", "late scan window after restart (14 back) -> 200", r, 200)
+    if a.keep_state:
+        print(f"state kept (no final reset)\nrows {rec.counts()}", flush=True)
+        if a.out:
+            with open(a.out, "w", newline="\n") as f:
+                f.write(f"# s4_load.py results (state kept)\n\nseed {a.seed}, days {a.days}, {CONC} in flight\n\n")
+                f.write(rec.markdown() + "\n")
+        return 1 if rec.counts()["FAIL"] else 0
     rr = c.call("POST", "/_test/reset", other.body, timeout=30)
     rec.ok("AC-4.22", "reset over full-volume state within 10 s", rr.status == 204 and rr.ms < 10000, "<10000 ms",
            f"{rr.status} {rr.ms:.0f} ms")
