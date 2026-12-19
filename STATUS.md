@@ -42,9 +42,9 @@ Now: stage 4 attempt 1: waiting on Verifier and Reviewer at 20d89b2. Tuning roun
 |---|---|---|---|---|
 | Developer | BUILD stage 4: READY 05:57 at 20d89b2 (npm test 125/125; fast check claimed stage 4, 8/8 12/12 6/6 6/6) | | 2026-12-19 03:52 | closed |
 | Reviewer + Verifier | CHECK stage 4 attempt 1 | 20d89b2 | 2026-12-19 05:58 | |
-| Developer | PREP tuning round 1 in a scratch copy (no commits, no containers until cleared) | 20d89b2 | 2026-12-19 06:01 | |
+| Developer | PREP tuning round 1: TUNING READY 07:56 (tmp-dev/tune, weighted only: unreported-upgrade and idle-team discounts; 6 new tests; in-process seeds 101-106 means standard 68.3, shared 73.7, staggered 73.6, interrupted 70.5); held until verdict | 20d89b2 | 2026-12-19 06:01 | closed |
 | All seats | ORDER: nobody but the Verifier touches Docker/WSL until the verdict | | 2026-12-19 06:36 | |
-| Developer | ORDER: stop tuning rig by exact PID, remove port-based kill, nothing heavy until verdict; confirm 'rig stopped' | | 2026-12-19 06:55 | 07:06 chased: sweep stopped ~01:02 local, server PID 39688 still on 18080; no confirmation yet |
+| Developer | ORDER: stop tuning rig by exact PID, remove port-based kill, nothing heavy until verdict; confirm 'rig stopped' | | 2026-12-19 06:55 | 07:06 chased; 07:57 service on 18080 reported stopped; svc.sh port-kill removal and other kill-by-port scripts still to confirm |
 | Reviewer | PREP stage 4: DONE 03:53 at 3db4e78 (review/CHECKLIST-4.md); N1 -> RULING A27 at 73d9e6a | | 2026-12-19 03:52 | closed |
 | Verifier | PREP stage 4: DONE 04:37 at d04c3eb (verify/checks s4_*); question -> RULING A32 | | 2026-12-19 03:52 | closed |
 
