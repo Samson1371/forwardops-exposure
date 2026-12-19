@@ -60,7 +60,7 @@ echo "s4_load exit $?"
 docker stats --no-stream --format '{{.Name}} {{.MemUsage}}' vs4 >> "$OUT/s4_load.log"
 docker rm -f vs4 >/dev/null 2>&1
 bash $C/svc.sh start "$IMG" vs4s $((P0+1)) -e "$POLICY_ENV" | grep -v '^curl' || exit 1
-$PY $C/s4_load.py --base $S4 --container vs4s --out "$OUT/s4_load_start.md" > "$OUT/s4_load_start.log" 2>&1
+$PY $C/s4_load.py --base $S4 --container vs4s ${START_LOAD_ARGS:-} --out "$OUT/s4_load_start.md" > "$OUT/s4_load_start.log" 2>&1
 echo "s4_load (starting policy) exit $?"
 docker stats --no-stream --format '{{.Name}} {{.MemUsage}}' vs4s >> "$OUT/s4_load_start.log"
 grep -hE "^\s+FAIL|^AC-[0-9.]+ +FAIL|^SETUP +FAIL|rows" "$OUT"/*.log | head -80

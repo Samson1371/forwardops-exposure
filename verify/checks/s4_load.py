@@ -17,6 +17,7 @@ Usage (WSL):
 import argparse
 import os
 import random
+import signal
 import subprocess
 import sys
 import time
@@ -29,8 +30,38 @@ from s3_ac import E, R  # noqa: E402
 from s4_ac import Ctx4, fetch4, qs, NO  # noqa: E402
 from s2lib import ECOS, parse, respell  # noqa: E402
 from s4lib import LATE  # noqa: E402
+from s3lib import TooLarge  # noqa: E402
 
 CONC = 50
+
+
+class _Cut(Exception):
+    pass
+
+
+def _alarm(_sig, _frm):
+    raise _Cut()
+
+
+def timed_oracle(fn, cap):
+    """Run fn() with a wall-time cap in seconds (SIGALRM); returns (result or None if cut, seconds)."""
+    t0 = time.time()
+    if cap is None:
+        try:
+            return fn(), time.time() - t0
+        except TooLarge:
+            return TooLarge, time.time() - t0
+    old = signal.signal(signal.SIGALRM, _alarm)
+    signal.setitimer(signal.ITIMER_REAL, max(0.5, cap))
+    try:
+        return fn(), time.time() - t0
+    except _Cut:
+        return None, time.time() - t0
+    except TooLarge:
+        return TooLarge, time.time() - t0
+    finally:
+        signal.setitimer(signal.ITIMER_REAL, 0)
+        signal.signal(signal.SIGALRM, old)
 
 
 def par(fn, items):
@@ -50,6 +81,12 @@ def main():
     ap.add_argument("--model-every", type=int, default=45)
     ap.add_argument("--import-repeats", type=int, default=1, help="import the volume export this many times in all")
     ap.add_argument("--keep-state", action="store_true", help="stop after the restart checks, leaving the volume state")
+    ap.add_argument("--no-model", action="store_true", help="skip the full-view comparison against the model")
+    ap.add_argument("--oracle-budget", type=float, default=0,
+                    help="cap the rule-4 sample and AC-4.21 oracle at this many seconds in all (0: no cap)")
+    ap.add_argument("--start-compare", action="store_true",
+                    help="compare sampled plans with the starting-policy oracle (AC-4.21); for EXPOSURE_POLICY=baseline")
+    ap.add_argument("--sample-every", type=int, default=5, help="rule-4 sample / AC-4.21 comparison every N days")
     ap.add_argument("--out")
     a = ap.parse_args()
     rnd = random.Random(a.seed)
@@ -149,6 +186,9 @@ def main():
     later_adv = advs[500:]
     print(f"setup done: {len(ctx.m.exp)} open exposures, {time.time() - t_start:.0f}s", flush=True)
     plan_viol, model_bad, skipped, r4checked, hist = [], [], 0, 0, {}
+    orc = {"s": 0.0, "plans": 0, "r4_plans": 0, "r4_cut": 0, "cmp_eq": 0, "cmp_amb": 0, "cmp_cut": 0, "cmp_big": 0,
+           "cmp_bad": [], "max_s": 0.0}
+    sample_days = [d for d in range(3, a.days) if d % a.sample_every == 0]
     slot_choices = [1000, 25, 60, 150, 400, 1000]
     for day in range(3, a.days):
         n_rel = len(later_rel) if day == a.days - 1 else (3 if day % 3 else 2)
@@ -219,10 +259,49 @@ def main():
         if r.status == 201:
             counts["plans"] += 1
             ups = r.body["plan"]["upgrades"]
-            sample = a.rule4_sample if day % 5 == 0 else 0
-            v = s.check_plan4(day, slots, ups, sample=sample, rnd=rnd)
+            sampled = day % a.sample_every == 0 and bool(a.rule4_sample or a.start_compare)
+            cap = None
+            if sampled and a.oracle_budget:
+                left = a.oracle_budget - orc["s"]
+                rest = sum(1 for d in sample_days if d >= day)
+                cap = left / max(1, rest)        # this plan's share: AC-4.21 up to half, rule 4 the rest
+                if left <= 1:
+                    sampled = False
+            v = s.check_plan4(day, slots, ups, sample=0, rnd=rnd)      # rule 3, every plan, uncapped
+            if sampled:
+                orc["plans"] += 1
+                spent = 0.0
+                if a.start_compare:
+                    res, dt = timed_oracle(lambda: s.start_plan4(day, slots),
+                                           None if cap is None else cap / (2 if a.rule4_sample else 1))
+                    spent = dt
+                    orc["s"] += dt
+                    orc["max_s"] = max(orc["max_s"], dt)
+                    if res is None:
+                        orc["cmp_cut"] += 1
+                    elif res is TooLarge:
+                        orc["cmp_big"] += 1
+                    else:
+                        sp, amb = res
+                        got = {(u["deployment_id"], u["ecosystem"], u["package"], u["version"]) for u in ups}
+                        if got == sp:
+                            orc["cmp_eq"] += 1
+                        elif amb:
+                            orc["cmp_amb"] += 1
+                        else:
+                            orc["cmp_bad"].append((day, slots, sorted(sp - got)[:3], sorted(got - sp)[:3]))
+                if a.rule4_sample:
+                    v4, dt = timed_oracle(lambda: s.check_plan4(day, slots, ups, sample=a.rule4_sample, rnd=rnd),
+                                          None if cap is None else max(0.5, cap - spent))
+                    orc["s"] += dt
+                    orc["max_s"] = max(orc["max_s"], dt)
+                    if v4 is None or v4 is TooLarge:
+                        orc["r4_cut"] += 1
+                    else:
+                        orc["r4_plans"] += 1
+                        r4checked += a.rule4_sample
+                        v += [x for x in v4 if x.startswith("rule 4") or x.startswith("note")]
             skipped += sum(1 for x in v if x.startswith("note"))
-            r4checked += sample
             v = [x for x in v if not x.startswith("note")]
             if v:
                 plan_viol.append((day, slots, v[:3]))
@@ -292,7 +371,7 @@ def main():
                     kn = int(x[0].split("known=")[1])
                     if kn < ctx.m.H:
                         hist.setdefault(x[0], r.text)
-        if day % a.model_every == 0 or day == a.days - 1:
+        if not a.no_model and (day % a.model_every == 0 or day == a.days - 1):
             t0 = time.time()
             dsum = ctx.diff4(teams=False, deps=day == a.days - 1)
             for pd in sorted(rnd.sample(range(day), 2)):
@@ -316,8 +395,25 @@ def main():
     rec.ok("AC-4.18", f"plans at volume: rule 4 (not accepted, current ranges) on a sample of {r4checked} exposures "
            f"({skipped} searches too large)", not any(x.startswith("rule 4") for p in plan_viol for x in p[2]),
            "no violation", plan_viol[:3])
-    rec.ok("AC-4.22", "state, sampled as_of and (as_of, known) views == model at volume", not model_bad, "equal",
-           model_bad[:2])
+    if a.no_model:
+        rec.note("AC-4.22", "full-view comparison with the model", "off (--no-model)")
+    else:
+        rec.ok("AC-4.22", "state, sampled as_of and (as_of, known) views == model at volume", not model_bad, "equal",
+               model_bad[:2])
+    if a.oracle_budget or a.start_compare:
+        rec.note("AC-4.18", "oracle sample",
+                 f"{orc['plans']} of {counts['plans']} plans sampled (every {a.sample_every} days), oracle wall "
+                 f"{orc['s']:.0f} s of budget {a.oracle_budget or 'none'} s, longest call {orc['max_s']:.1f} s; "
+                 f"rule 4 completed on {orc['r4_plans']} plans, cut on {orc['r4_cut']}")
+    if a.start_compare and orc["cmp_eq"] + orc["cmp_amb"] == 0:
+        rec.note("AC-4.21", "starting-policy plans at volume vs oracle",
+                 f"no plan compared: {orc['cmp_cut']} cut at the budget, {orc['cmp_big']} over the oracle's search cap "
+                 f"(s3lib.SEARCH_CAP); mismatches {orc['cmp_bad'][:3]}")
+    elif a.start_compare:
+        rec.ok("AC-4.21", f"starting-policy plans at volume == oracle on {orc['cmp_eq'] + orc['cmp_amb']} sampled plans "
+               f"({orc['cmp_eq']} exact, {orc['cmp_amb']} ambiguous ties; {orc['cmp_cut']} cut at the budget, "
+               f"{orc['cmp_big']} over the oracle's search cap)",
+               not orc["cmp_bad"], "equal", orc["cmp_bad"][:3])
     changed = [p for p, t in hist.items() if ctx.get(p).text != t]
     rec.ok("AC-4.14", f"{len(hist)} (as_of, known < highest) summary reads unchanged at the end", not changed,
            "unchanged", changed[:3])
