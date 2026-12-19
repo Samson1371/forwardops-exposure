@@ -72,34 +72,74 @@ function brokenRequirement(dep, moved) {
 }
 
 /**
- * brokenRequirement(dep, planned and then `chosen`) when every requirement holds with
- * `planned` alone and `chosen` moves none of its packages: the same first requirement, found
- * checking only those that `chosen` can break, the ones of and on a chosen package.
+ * What a search's chosen upgrades break on top of planned upgrades that keep every
+ * requirement: brokenRequirement(dep, planned and then `chosen`), worked out a level at a time.
+ * A search adds one upgrade per level of its path, and only requirements of or on that
+ * upgrade's package can change, so each level keeps what its parent level found broken but
+ * for those, and checks those again. The first broken requirement is the one
+ * brokenRequirement would report: of a planned upgrade (planned order, then the release's
+ * order), then of a chosen one (path order, then the release's), then of a package that does
+ * not move on a chosen one (path order, then the package's incoming order).
  */
-function brokenAdding(dep, planned, chosen) {
-  for (const [holder, release] of planned) {
-    for (const requirement of release.requires) {
-      const target = chosen.get(requirement.key);
-      if (target && !insideRange(target.parsed, requirement.parsed)) {
-        return { holder, required: requirement.key, range: requirement.parsed };
+class Breaks {
+  constructor(dep, planned) {
+    this.dep = dep;
+    this.planned = planned;
+    this.onPackage = plannedRequirements(planned);
+    // The current path, by depth: {name, release, byKey (its requirements' places)}; and what
+    // each level of it found broken.
+    this.path = [];
+    this.levels = [];
+  }
+
+  /**
+   * The first broken requirement once `chosen` (key -> release) is carried out, or null.
+   * `name` at `release` is the upgrade just added to `chosen`, one level below the last asked.
+   */
+  after(chosen, name, release) {
+    const { dep, planned, path } = this;
+    const depth = chosen.size - 1;
+    path[depth] = { name, release, byKey: requirementPlaces(release) };
+    const list = [];
+    for (const broken of depth > 0 ? this.levels[depth - 1] : NO_ENTRIES) {
+      if (broken.holder !== name && broken.required !== name) list.push(broken);
+    }
+    for (const { order, holder, requirement } of this.onPackage.get(name) || NO_ENTRIES) {
+      if (!insideRange(release.parsed, requirement.parsed)) list.push(brokenAt(0, order, 0, holder, name, requirement.parsed));
+    }
+    for (let i = 0; i < depth; i += 1) {
+      const { name: holder, release: held, byKey } = path[i];
+      const at = byKey.get(name);
+      if (at !== undefined && !insideRange(release.parsed, held.requires[at].parsed)) {
+        list.push(brokenAt(1, i, at, holder, name, held.requires[at].parsed));
       }
     }
-  }
-  for (const [holder, release] of chosen) {
-    for (const requirement of release.requires) {
+    release.requires.forEach((requirement, at) => {
       const target = chosen.get(requirement.key) || planned.get(requirement.key) || runningRelease(dep, requirement.key);
       if (!target || !insideRange(target.parsed, requirement.parsed)) {
-        return { holder, required: requirement.key, range: requirement.parsed };
+        list.push(brokenAt(1, depth, at, name, requirement.key, requirement.parsed));
       }
-    }
+    });
+    (dep.incoming.get(name) || NO_ENTRIES).forEach(({ holder, range }, at) => {
+      if (chosen.has(holder) || planned.has(holder) || insideRange(release.parsed, range)) return;
+      list.push(brokenAt(2, depth, at, holder, name, range));
+    });
+    this.levels[depth] = list;
+    let first = null;
+    for (const broken of list) if (first === null || reportedBefore(broken, first)) first = broken;
+    return first;
   }
-  for (const [key, release] of chosen) {
-    for (const { holder, range } of dep.incoming.get(key) || []) {
-      if (chosen.has(holder) || planned.has(holder)) continue;
-      if (!insideRange(release.parsed, range)) return { holder, required: key, range };
-    }
-  }
-  return null;
+}
+
+/** A broken requirement {holder, required, range}, ranked by (group, major, minor). */
+function brokenAt(group, major, minor, holder, required, range) {
+  return {
+    group, major, minor, holder, required, range,
+  };
+}
+
+function reportedBefore(a, b) {
+  return (a.group - b.group || a.major - b.major || a.minor - b.minor) < 0;
 }
 
 /**
@@ -121,6 +161,26 @@ function holdsAdding(dep, planned, key, release) {
   }
   return true;
 }
+
+/**
+ * The requirements of `planned` (key -> release) by the package they are on, as
+ * [{order, holder, requirement}] in planned order and then each release's order; `order`
+ * ranks them that way. A search on top of `planned` reads it at every branch.
+ */
+function plannedRequirements(planned) {
+  const onPackage = new Map();
+  let order = 0;
+  for (const [holder, release] of planned) {
+    for (const requirement of release.requires) {
+      if (!onPackage.has(requirement.key)) onPackage.set(requirement.key, []);
+      onPackage.get(requirement.key).push({ order, holder, requirement });
+      order += 1;
+    }
+  }
+  return onPackage;
+}
+
+const NO_ENTRIES = [];
 
 function runningRelease(dep, key) {
   const running = dep.packages.get(key);
@@ -268,11 +328,18 @@ function searchUpgradeSet(options) {
     return status;
   }
 
-  /** The first requirement the chosen upgrades break on top of `planned`, or null. */
-  const brokenByChoice = () => {
+  let breaks = null;
+  /**
+   * The first requirement the chosen upgrades break on top of `planned`, or null; `name` at
+   * `release` is the upgrade chosen last.
+   */
+  const brokenByChoice = (name, release) => {
     // On top of planned upgrades that keep every requirement, only those of and on the
     // chosen ones can break.
-    if (node.holds) return brokenAdding(dep, planned, chosen);
+    if (node.holds) {
+      if (!breaks) breaks = new Breaks(dep, planned);
+      return breaks.after(chosen, name, release);
+    }
     const moved = new Map(planned);
     for (const [name, release] of chosen) moved.set(name, release);
     return brokenRequirement(dep, moved);
@@ -280,7 +347,7 @@ function searchUpgradeSet(options) {
 
   /** The branch that holds `name` at `release` (just chosen) on top of `parent`'s values. */
   function branch(parent, name, release) {
-    const broken = brokenByChoice();
+    const broken = brokenByChoice(name, release);
     if (!broken) {
       outcome.set = new Map(chosen);
       return FOUND;
@@ -1475,16 +1542,22 @@ function has(bits, at) {
   return ((bits[at >>> 5] >>> (at & 31)) & 1) === 1;
 }
 
-const requirementsByKey = new WeakMap();
+const placesByRelease = new WeakMap();
+
+/** Map package key -> where in `release.requires` the requirement on it is. */
+function requirementPlaces(release) {
+  let byKey = placesByRelease.get(release);
+  if (!byKey) {
+    byKey = new Map(release.requires.map((requirement, at) => [requirement.key, at]));
+    placesByRelease.set(release, byKey);
+  }
+  return byKey;
+}
 
 /** The range `release` requires of package `key`, or undefined. */
 function requirementOn(release, key) {
-  let byKey = requirementsByKey.get(release);
-  if (!byKey) {
-    byKey = new Map(release.requires.map((requirement) => [requirement.key, requirement.parsed]));
-    requirementsByKey.set(release, byKey);
-  }
-  return byKey.get(key);
+  const at = requirementPlaces(release).get(key);
+  return at === undefined ? undefined : release.requires[at].parsed;
 }
 
 /**

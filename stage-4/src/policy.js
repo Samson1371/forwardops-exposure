@@ -456,8 +456,10 @@ class Planning {
       // The values depend on the deployment only through these, so deployments that agree
       // on them share one computation.
       const exposures = this.exposuresOf(dep, key);
-      const open = exposures.map((exposure) => `${exposure.advisory_id}@${exposure.fix_by}~${this.acceptedUntil(dep, exposure)}`)
-        .join('\n');
+      const open = exposures.map((exposure) => {
+        const until = this.acceptedUntil(dep, exposure);
+        return until === null ? `${exposure.advisory_id}@${exposure.fix_by}` : `${exposure.advisory_id}@${exposure.fix_by}~${until}`;
+      }).join('\n');
       const id = `${key}\n${dep.criticality}\n${this.horizon(dep)}\n${open}`;
       if (!this.sharedValues.has(id)) this.sharedValues.set(id, packageValues(this, dep, key, exposures));
       return this.sharedValues.get(id);
@@ -1049,11 +1051,10 @@ function fillRuleFour(planning, plan) {
       // Rule 4 counts only exposures not accepted on the plan's day (spec stage 4).
       const exposures = open.filter((exposure) => planning.isOwed(dep, exposure));
       if (exposures.length === 0) continue;
-      const closers = closersOfAny(planning, dep, exposures);
-      if (closers.length === 0) continue;
       const weight = exposures.reduce((sum, e) => sum + planning.state.weight(dep, e, planning.day), 0);
+      // What closes them is worked out when first searched: most are planned by then.
       listed.push({
-        dep, key, closers, weight,
+        dep, key, exposures, closers: null, weight,
       });
     }
   }
@@ -1066,8 +1067,14 @@ function fillRuleFour(planning, plan) {
     added = false;
     for (const item of listed) {
       if (plan.used >= plan.slots) return;
-      const { dep, key, closers } = item;
+      const { dep, key } = item;
       if (hopeless.has(item) || plan.has(dep.deployment_id, key)) continue;
+      if (item.closers === null) item.closers = closersOfAny(planning, dep, item.exposures);
+      const { closers } = item;
+      if (closers.length === 0) {
+        hopeless.add(item);
+        continue;
+      }
       const found = exactSet({
         dep,
         planned: plan.plannedFor(dep.deployment_id),

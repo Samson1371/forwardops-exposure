@@ -32,10 +32,13 @@ function compareStrings(a, b) {
   return a < b ? -1 : 1;
 }
 
+/** Orders two lists of numbers, a missing number counting as 0. */
 function compareNumberLists(a, b) {
-  for (let i = 0; i < Math.max(a.length, b.length); i += 1) {
-    const order = compareNumbers(a[i] || 0, b[i] || 0);
-    if (order !== 0) return order;
+  const length = a.length > b.length ? a.length : b.length;
+  for (let i = 0; i < length; i += 1) {
+    const x = i < a.length ? a[i] : 0;
+    const y = i < b.length ? b[i] : 0;
+    if (x !== y) return x < y ? -1 : 1;
   }
   return 0;
 }
@@ -73,8 +76,10 @@ function compareWrenIdentifiers(a, b) {
 }
 
 function compareWren(a, b) {
-  const core = compareNumberLists(a.core, b.core);
-  if (core !== 0) return core;
+  // The core is always major.minor.patch; plans compare versions this way very often.
+  const x = a.core;
+  const y = b.core;
+  for (let i = 0; i < 3; i += 1) if (x[i] !== y[i]) return x[i] < y[i] ? -1 : 1;
   if (a.pre === null || b.pre === null) {
     if (a.pre === b.pre) return 0;
     return a.pre === null ? 1 : -1;
@@ -195,6 +200,7 @@ function isVersion(ecosystem, text) {
 
 /** Orders two parsed versions of one ecosystem: -1 older, 0 the same version, 1 newer. */
 function compareVersions(a, b) {
+  if (a === b) return 0;
   return RULES[a.ecosystem].compare(a.key, b.key);
 }
 
