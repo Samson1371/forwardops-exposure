@@ -1,7 +1,7 @@
 # STATUS.md
 Owner: Lead. Updated after every report.
 Started: 2026-12-16 22:38 UTC (stage 1 job); stage 2 job 2026-12-17 04:32 UTC; stage 3 job 2026-12-18 04:17 UTC; stage 4 job 2026-12-19 03:46 UTC   Deadline: none given
-Now: stage 4 FIX attempt 1 sent (AC-4.22: dense W=50 plans 7/16 >= 1 s; full-volume import 9.4-12.2 s > 10 s). Tuning rounds used: 0 of 3.
+Now: stage 4 attempt 2: waiting on Verifier and Reviewer at 360bdd9. Tuning rounds used: 0 of 3.
 
 ## Stages
 | Stage | State | Opened (UTC) | Passed (UTC) | Pass commit | Tag |
@@ -9,13 +9,13 @@ Now: stage 4 FIX attempt 1 sent (AC-4.22: dense W=50 plans 7/16 >= 1 s; full-vol
 | 1 | passed, folder frozen | 2026-12-16 22:38 | 2026-12-17 00:26 | c53f4fc | stage-1-pass (pushed) |
 | 2 | passed, folder frozen | 2026-12-17 04:32 | 2026-12-17 06:10 | aee8174 | stage-2-pass (pushed) |
 | 3 | passed, folder frozen | 2026-12-18 04:17 | 2026-12-19 03:04 | 36ecd46 | stage-3-pass (pushed) |
-| 4 | fixing (attempt 1 failed) | 2026-12-19 03:46 | | | |
+| 4 | checking (attempt 2) | 2026-12-19 03:46 | | | |
 
 ## Acceptance criteria (current stage)
 | AC | State | Commit | Evidence |
 |---|---|---|---|
 | AC-4.1 .. AC-4.21, AC-4.23, AC-4.24 | pass | 20d89b2 | verify/VERIFY-4-1.md |
-| AC-4.22 | fail x1 (dense W=50 plans; import > 10 s) | 20d89b2 | verify/VERIFY-4-1.md |
+| AC-4.22 | fail x1 (dense W=50 plans; import > 10 s) at 20d89b2; checking at 360bdd9 | 360bdd9 | verify/VERIFY-4-1.md |
 | Carried stage-1/2/3 ACs | pass | 20d89b2 | verify/VERIFY-4-1.md |
 | OBJ-4.1 | Verifier seeds 201-203 at 20d89b2: standard 53.4, shared 69.4, staggered 69.2, interrupted 66.0 (overall 64.5, no zero). Developer estimate (12 default-size quarters, all audited): standard 53.7/73.8/70.4, shared 66.3/80.9/79.7, staggered 65.9/79.5/77.0, interrupted 62.9/77.5/74.5 | 20d89b2 | READY report |
 
@@ -37,13 +37,15 @@ Now: stage 4 FIX attempt 1 sent (AC-4.22: dense W=50 plans 7/16 >= 1 s; full-vol
 | 3 | 3 | 1bea43c | FAIL (AC-3.16b family 2 closing chain fleets 300x99 slots 5: 38-45 s; family 3 dense W=5/20/50 default 3.1-41 s (49a8437); AC-3.18 50/50 >1 s behind it; 1 full-volume plan 1,002 ms; all else PASS, isolated 8/12/6 claimed 3, OBJ mean 65.9; verify/VERIFY-3-3.md @ 78e14ff) | CHANGES (R2 fixed; R3 dense random graphs 300 deps x 30 pkgs x 100 versions, 10 reqs: W=5 6 s, W=20 41-48 s, linear in deployments; AC-3.16; review/REVIEW-3-3.md @ de2f732) |
 | 3 | 4 | 36ecd46 | PASS (isolated 8/12/6 claimed 3; s3_ac 499/0; AC-3.16b default plans max 883 ms, W=50 seeds 2-4 842/821/874 ms, closing fleets max 659 ms, starting policy family (1) max 703 ms; AC-3.18 0/50 >= 1 s; OBJ mean 65.9; verify/VERIFY-3-4.md @ e9ffeaf) | OK (no blocking; rule 4 exact, 53,923 fuzz searches x 5 engines agree with brute force; 236 plans equal a fresh planner's; review/REVIEW-3-4.md @ b2f450c) |
 | 4 | 1 | 20d89b2 | FAIL (AC-4.22: dense family (3) W=50 slots 1000 default policy 7/16 plans >= 1 s (891-1252 ms; stage-3 image 903-961 ms, 0/8); full-volume import 9.6-11.7 s default (5/10 >= 10 s), 10.2-12.1 s starting (10/10); all else PASS: isolated 8/12/6/6 claimed 4, s4_ac 415/0, compat s1 828 s2 569 s3 395 dash 33 /0, loads 36/0 both policies, AC-4.23/4.24 pass; OBJ seeds 201-203 means standard 53.4, shared 69.4, staggered 69.2, interrupted 66.0; Docker killed 3x by Developer rig; verify/VERIFY-4-1.md @ 284ca77) | OK (no blocking; independent oracle 30 quarters x 140 steps incl. now/as_of/known all fields match; in-process 123/125, 2 dense-plan timing tests flaky under host load, same on frozen stage-3; review/REVIEW-4-1.md @ e2b0e17) |
+| 4 | 2 | 360bdd9 | pending | pending |
 
 ## Open orders
 | To | What | Commit | Sent (UTC) | Chased |
 |---|---|---|---|---|
 | Developer | BUILD stage 4: READY 05:57 at 20d89b2 (npm test 125/125; fast check claimed stage 4, 8/8 12/12 6/6 6/6) | | 2026-12-19 03:52 | closed |
 | Reviewer + Verifier | CHECK stage 4 attempt 1: REVIEW OK 06:16, VERIFY FAIL 12:11 | 20d89b2 | 2026-12-19 05:58 | closed |
-| Developer | FIX stage 4 attempt 1 (AC-4.22 dense plans, import time); cleared to use the machine | 20d89b2 | 2026-12-19 12:13 | 17:32 resent in full after Developer session restart (network error ~11:05 local); commits 6abe799, 360bdd9 seen, no READY yet |
+| Developer | FIX stage 4 attempt 1 (AC-4.22 dense plans, import time); cleared to use the machine | 20d89b2 | 2026-12-19 12:13 | 17:32 resent after Developer session restart; READY 17:41 at 360bdd9 (dense W=50 max 842 ms; import 3.1-4.0 s; SIGKILL restart 4.6-4.8 s; slowest write 603 ms) | closed |
+| Reviewer + Verifier | CHECK stage 4 attempt 2 | 360bdd9 | 2026-12-19 17:45 | |
 | Developer | PREP tuning round 1: TUNING READY 07:56 (tmp-dev/tune, weighted only: unreported-upgrade and idle-team discounts; 6 new tests; in-process seeds 101-106 means standard 68.3, shared 73.7, staggered 73.6, interrupted 70.5); held until verdict | 20d89b2 | 2026-12-19 06:01 | closed |
 | All seats | ORDER: nobody but the Verifier touches Docker/WSL until the verdict | | 2026-12-19 06:36 | |
 | Reviewer | PREP REVIEW tuning round 1: DONE 09:15 at dba04b1, no blocking; N1 confirm-by-scan rule, N2 fresh seeds, N3 LF (forwarded to Developer) | tmp-dev/tune | 2026-12-19 09:14 | closed |
