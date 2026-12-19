@@ -1,0 +1,7 @@
+setup done: 36589 open exposures, 7s
+  NOTE AC-4.22  full-view comparison with the model | expected  | got off (--no-model)
+  NOTE AC-4.18  oracle sample | expected  | got 35 of 177 plans sampled (every 5 days), oracle wall 1171 s of budget 1200.0 s, longest call 22.5 s; rule 4 completed on 10 plans, cut on 25
+  NOTE AC-4.21  starting-policy plans at volume vs oracle | expected  | got no plan compared: 30 cut at the budget, 5 over the oracle's search cap (s3lib.SEARCH_CAP); mismatches []
+
+rows {'PASS': 35, 'FAIL': 0, 'NOTE': 3}  slow endpoints []  total 1387s
+vs4s 264.6MiB / 3GiB

@@ -1,0 +1,6 @@
+setup done: 36589 open exposures, 6s
+  NOTE AC-4.22  full-view comparison with the model | expected  | got off (--no-model)
+import ms [4242, 3849, 4353, 4230, 3921, 4159, 5285, 4032, 4913, 4912]
+state kept (no final reset)
+rows {'PASS': 17, 'FAIL': 0, 'NOTE': 1}
+vm4s 714.8MiB / 3GiB

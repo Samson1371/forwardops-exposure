@@ -1,0 +1,84 @@
+product folders at HEAD == 360bdd90fa9dd07d2e2763cd9862949d97ea36a5
+images df-verify-stage-4:360bdd9 df-verify-stage-3:36ecd46  11:42:08
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+healthy after 1.701460382 s
+A1 stage-4 dense50 round 1 exit 1  11:44:26
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+healthy after 1.404123288 s
+A1 stage-3-pass dense50 round 1 exit 0  11:46:23
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+healthy after 1.341564776 s
+A1 stage-4 dense50 round 2 exit 1  11:48:20
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+healthy after 1.345379585 s
+A1 stage-3-pass dense50 round 2 exit 1  11:50:30
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+healthy after 2.023777959 s
+A1 stage-4 dense50 round 3 exit 0  11:52:32
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+healthy after 1.305509231 s
+A1 stage-3-pass dense50 round 3 exit 0  11:54:27
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+healthy after 1.400081635 s
+A1 stage-4 dense50 round 4 exit 0  11:56:24
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+healthy after 1.027997681 s
+A1 stage-3-pass dense50 round 4 exit 0  11:58:19
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+healthy after 1.275211604 s
+[PORT=28080 PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin NODE_VERSION=22.24.0 YARN_VERSION=1.22.22 NODE_ENV=production DATA_DIR=/data EXPOSURE_POLICY=weighted]
+A2 load default imports exit 0  12:02:06
+A2 import_inside default exit 0  12:02:20
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+healthy after 1.594332304 s
+[PORT=28081 EXPOSURE_POLICY=baseline PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin NODE_VERSION=22.24.0 YARN_VERSION=1.22.22 NODE_ENV=production DATA_DIR=/data]
+A2 load start imports exit 0  12:06:14
+A2 import_inside start exit 0  12:06:26
+B1 harness isolated exit 0  12:07:16
+B1 repository check exit 1  12:07:29
+B2 s4_run exit 0  13:58:11
+B3 s3_shapes exit 0  14:13:52
+B4 s4_obj exit 0  14:49:46

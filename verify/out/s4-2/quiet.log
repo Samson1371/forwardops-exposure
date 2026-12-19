@@ -1,0 +1,76 @@
+--- round 1 s4 14:53:47
+host load% 10
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+healthy after 1.789289387 s
+exit 0: 714 ms 730 ms 722 ms 708 ms 
+--- round 1 control 14:55:48
+host load% 27
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+healthy after 1.372177946 s
+exit 1: 1119 ms 878 ms 837 ms 785 ms 
+--- round 2 s4 14:57:45
+host load% 15
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+healthy after 1.311187099 s
+exit 0: 727 ms 729 ms 755 ms 713 ms 
+--- round 2 control 14:59:43
+host load% 20
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+healthy after 1.017795408 s
+exit 1: 845 ms 895 ms 832 ms 1349 ms 
+--- round 3 s4 15:01:41
+host load% 34
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+healthy after 2.191427312 s
+exit 0: 694 ms 720 ms 733 ms 732 ms 
+--- round 3 control 15:03:41
+host load% 21
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+healthy after 1.365860178 s
+exit 0: 805 ms 873 ms 836 ms 915 ms 
+--- round 4 s4 15:05:41
+host load% 22
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+healthy after 1.334556769 s
+exit 0: 711 ms 739 ms 854 ms 756 ms 
+--- round 4 control 15:07:39
+host load% 23
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+healthy after 1.279745835 s
+exit 1: 808 ms 906 ms 1065 ms 813 ms 
+--- end 15:09:36
+host load% 26

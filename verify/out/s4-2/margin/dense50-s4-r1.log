@@ -1,0 +1,10 @@
+weighted dense 300 x 30 packages, 100 versions, 10 reqs W=50, 600 advisories, seed 1: setup done, 139604 open exposures
+weighted dense 300 x 30 packages, 100 versions, 10 reqs W=50, 600 advisories, seed 1, slots 1000: 201, 8881 upgrades, 212 slots used, 939 ms, rule3 0 rule4 0 notes 0
+weighted dense 300 x 30 packages, 100 versions, 10 reqs W=50, 600 advisories, seed 2: setup done, 131797 open exposures
+weighted dense 300 x 30 packages, 100 versions, 10 reqs W=50, 600 advisories, seed 2, slots 1000: 201, 8803 upgrades, 271 slots used, 725 ms, rule3 0 rule4 0 notes 0
+weighted dense 300 x 30 packages, 100 versions, 10 reqs W=50, 600 advisories, seed 3: setup done, 135664 open exposures
+  FAIL AC-3.16b weighted dense 300 x 30 packages, 100 versions, 10 reqs W=50, 600 advisories, seed 3, slots 1000: POST /plans 1160 ms | expected < 1000 ms | got 1160 ms
+weighted dense 300 x 30 packages, 100 versions, 10 reqs W=50, 600 advisories, seed 3, slots 1000: 201, 8843 upgrades, 235 slots used, 1160 ms, rule3 0 rule4 0 notes 0
+weighted dense 300 x 30 packages, 100 versions, 10 reqs W=50, 600 advisories, seed 4: setup done, 135723 open exposures
+weighted dense 300 x 30 packages, 100 versions, 10 reqs W=50, 600 advisories, seed 4, slots 1000: 201, 8807 upgrades, 262 slots used, 998 ms, rule3 0 rule4 0 notes 0
+rows {'PASS': 15, 'FAIL': 1, 'NOTE': 0}
