@@ -44,7 +44,7 @@ Now: stage 4 attempt 1: waiting on Verifier and Reviewer at 20d89b2. Tuning roun
 | Reviewer + Verifier | CHECK stage 4 attempt 1 | 20d89b2 | 2026-12-19 05:58 | |
 | Developer | PREP tuning round 1 in a scratch copy (no commits, no containers until cleared) | 20d89b2 | 2026-12-19 06:01 | |
 | All seats | ORDER: nobody but the Verifier touches Docker/WSL until the verdict | | 2026-12-19 06:36 | |
-| Developer | ORDER: stop tuning rig by exact PID, remove port-based kill, nothing heavy until verdict; confirm 'rig stopped' | | 2026-12-19 06:55 | |
+| Developer | ORDER: stop tuning rig by exact PID, remove port-based kill, nothing heavy until verdict; confirm 'rig stopped' | | 2026-12-19 06:55 | 07:06 chased: sweep stopped ~01:02 local, server PID 39688 still on 18080; no confirmation yet |
 | Reviewer | PREP stage 4: DONE 03:53 at 3db4e78 (review/CHECKLIST-4.md); N1 -> RULING A27 at 73d9e6a | | 2026-12-19 03:52 | closed |
 | Verifier | PREP stage 4: DONE 04:37 at d04c3eb (verify/checks s4_*); question -> RULING A32 | | 2026-12-19 03:52 | closed |
 
