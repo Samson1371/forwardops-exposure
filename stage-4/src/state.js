@@ -296,24 +296,32 @@ class State {
    */
   applyScan(depId, packages, day) {
     const dep = this.deployments.get(depId);
-    const scan = this.scanRecord(packages, day);
-    for (const key of scan.packages.keys()) dep.ran.add(key);
     // Its sequence number is the highest yet, so it goes after every scan of its day.
-    const at = dep.scans.findIndex((earlier) => earlier.day > day);
-    if (at === -1) dep.scans.push(scan);
-    else dep.scans.splice(at, 0, scan);
-    if (dep.scans[dep.scans.length - 1] === scan) this.runNow(dep, scan);
+    let at = dep.scans.findIndex((earlier) => earlier.day > day);
+    if (at === -1) at = dep.scans.length;
+    const { scan, incoming } = this.scanRecord(packages, day, at > 0 ? dep.scans[at - 1] : null);
+    for (const key of scan.packages.keys()) dep.ran.add(key);
+    dep.scans.splice(at, 0, scan);
+    if (at === dep.scans.length - 1) this.runNow(dep, scan, incoming);
     dep.last_scan_day = dep.scans[dep.scans.length - 1].day;
     if (day < this.highestDay) this.rebuild(dep);
     else dep.timeline.applyScan(scan, (key) => this.allAdvisoriesFor(key), day, this.seq);
     return dep;
   }
 
-  scanRecord(packages, day) {
+  /**
+   * A scan's record: what the deployment runs and each package's `via`. Entries and `via`
+   * lists that are the same as in the scan before it are shared with that scan, since a
+   * deployment's scans mostly differ in a package or two and every scan is kept.
+   * Returns the record and the requirement graph's `incoming`, which only plans of what the
+   * deployment runs now need.
+   */
+  scanRecord(packages, day, previous) {
     const running = new Map();
     for (const entry of packages) {
       const key = packageKey(entry.ecosystem, entry.package);
-      running.set(key, {
+      const same = previous && previous.packages.get(key);
+      running.set(key, same && same.text === entry.version ? same : {
         ecosystem: entry.ecosystem,
         package: entry.package,
         text: entry.version,
@@ -322,16 +330,19 @@ class State {
       });
     }
     const graph = requirementGraph(running);
-    return {
-      day, seq: this.seq, packages: running, incoming: graph.incoming, via: graph.via,
-    };
+    const via = new Map();
+    for (const [key, names] of graph.via) {
+      const earlier = previous && previous.via.get(key);
+      via.set(key, earlier && sameStrings(earlier, names) ? earlier : names);
+    }
+    return { scan: { day, seq: this.seq, packages: running, via }, incoming: graph.incoming };
   }
 
   /** Makes `scan` what the deployment runs now. */
-  runNow(dep, scan) {
+  runNow(dep, scan, incoming) {
     for (const key of dep.packages.keys()) this.deploymentsByPackage.get(key).delete(dep.deployment_id);
     dep.packages = scan.packages;
-    dep.incoming = scan.incoming;
+    dep.incoming = incoming;
     dep.via = scan.via;
     for (const key of dep.packages.keys()) {
       if (!this.deploymentsByPackage.has(key)) this.deploymentsByPackage.set(key, new Set());
@@ -552,6 +563,10 @@ function recordForDay(list, record) {
   const last = list[list.length - 1];
   if (last && last.day === record.day) list[list.length - 1] = record;
   else list.push(record);
+}
+
+function sameStrings(a, b) {
+  return a.length === b.length && a.every((item, i) => item === b[i]);
 }
 
 /** Plain character-by-character comparison, never locale-aware. */

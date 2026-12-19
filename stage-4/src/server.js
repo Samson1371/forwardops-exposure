@@ -79,7 +79,13 @@ function preparingAhead(app) {
   let timer = null;
   let stamp = null;
   const step = () => {
-    stepping = job !== null && job.step();
+    try {
+      stepping = job !== null && job.step();
+    } catch (err) {
+      // Readying ahead only saves a plan time; a failure here must never stop the service.
+      process.stderr.write(`preparing ahead failed: ${err && err.message}\n`);
+      stepping = false;
+    }
     if (stepping) setImmediate(step);
     else job = null;
   };
