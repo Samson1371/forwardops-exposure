@@ -1,0 +1,15 @@
+{
+  "workspace": "C:\\Users\\bradl\\band",
+  "sessions": 16,
+  "models": {
+    "claude-opus-5-5": {
+      "input": 7838,
+      "cache_write": 18407485,
+      "cache_read": 813981587,
+      "output": 3614568,
+      "first": "2026-12-16T22:38:50.572Z",
+      "last": "2026-12-20T03:17:53.800Z",
+      "sessions": 16
+    }
+  }
+}

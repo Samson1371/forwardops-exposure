@@ -141,14 +141,22 @@ PLAN.md, STATUS.md, AAR.md, review/, verify/   written by the seats during the r
 From the submitted run (`STATUS.md`, `AAR.md`, the room logs and `usage.json`). Every seat ran
 Claude Code on claude-opus-5-5 at high effort, on one Windows laptop with Docker in WSL2.
 
-| Stage | Wall-clock time | Check rounds | FIX orders | Room spend (Band estimate) |
-|-------|-----------------|--------------|------------|----------------------------|
-| 1     | 1 h 48 m        | 2            | 1          | $25                        |
-| 2     | 1 h 38 m        | 2            | 1          | see `usage.json`           |
-| 3     | 22 h 47 m (about 6 h 40 m of it idle after a network outage) | 4 | 3 | $152 |
-| 4     | 23 h 30 m (about 25 m idle after a network outage) | 2, then 2 tuning rounds | 1 | see `usage.json` |
+| Stage | Wall-clock time | Check rounds | FIX orders |
+|-------|-----------------|--------------|------------|
+| 1     | 1 h 48 m        | 2            | 1          |
+| 2     | 1 h 38 m        | 2            | 1          |
+| 3     | 22 h 47 m (about 6 h 40 m of it idle after a network outage) | 4 | 3 |
+| 4     | 23 h 30 m (about 25 m idle after a network outage) | 2, then 2 tuning rounds | 1 |
 
-Delivery time read from the room logs (first to last seat message): 2 h 02 m, 1 h 43 m, 22 h 52 m and 23 h 43 m, about 50 h 20 m in total. Token totals per seat are in `usage.json`. What the time went on: stages 1 and 2 were one build,
+Delivery time read from the room logs (first to last seat message): 2 h 02 m, 1 h 43 m, 22 h 52 m and 23 h 43 m, about 50 h 20 m in total. Model spend for the whole submitted run (`usage.json`, 16 Claude Code
+sessions: four seats in four stage rooms, all claude-opus-5-5): 3.61 M output tokens, 18.4 M cache
+writes, 814 M cache reads and 7.8 K uncached input tokens, about **$327** at API list prices
+($4 / $5 / $0.20 / $20 per million for input / cache write / cache read / output). The run was paid
+for with a Claude Max subscription, so the dollar figure is what the same tokens would cost on the
+API, not what we paid. Nearly all input was cache reads: the seats re-read the room and the plan
+every turn, and caching made that cheap. `usage.json` leaves out the twelve earlier sessions in
+the same workspace (the practice run and the abandoned first attempt, about $220 more at the same
+prices) with `--exclude`, because they are not the run being submitted. What the time went on: stages 1 and 2 were one build,
 one review finding, one fix. Stages 3 and 4 spent most of their rounds on the spec's 1-second
 limit at full volume: the plan search over requirement chains is a hard combinatorial problem,
 and the Verifier measured it at the largest sizes the spec states every round until it held.
