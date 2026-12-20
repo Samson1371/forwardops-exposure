@@ -5,8 +5,6 @@ human posts one job message to the Lead. The Lead opens one stage at a time, tur
 acceptance criteria, gives every order and receives every report. The Developer builds, and the Reviewer and Verifier check every handoff independently. The human gets
 one DONE report at the end. No human-written product code, and no steering in between.
 
-> Lines marked **TODO** are filled in from the submitted run.
-
 ## Seats
 
 | Seat      | Harness     | Model             | Effort | Owns                                                    |
@@ -140,16 +138,52 @@ PLAN.md, STATUS.md, AAR.md, review/, verify/   written by the seats during the r
 
 ## Measured cost and time
 
-**TODO** from the submitted run (`usage.json`, `STATUS.md`, `AAR.md`):
+From the submitted run (`STATUS.md`, `AAR.md`, the room logs and `usage.json`). Every seat ran
+Claude Code on claude-opus-5-5 at high effort, on one Windows laptop with Docker in WSL2.
 
-| Stage | Wall-clock time | Check rounds | FIX orders | Tokens / spend |
-|-------|-----------------|--------------|------------|----------------|
-| 1     |                 |              |            |                |
+| Stage | Wall-clock time | Check rounds | FIX orders | Room spend (Band estimate) |
+|-------|-----------------|--------------|------------|----------------------------|
+| 1     | 1 h 48 m        | 2            | 1          | $25                        |
+| 2     | 1 h 38 m        | 2            | 1          | see `usage.json`           |
+| 3     | 22 h 47 m (about 6 h 40 m of it idle after a network outage) | 4 | 3 | $152 |
+| 4     | 23 h 30 m (about 25 m idle after a network outage) | 2, then 2 tuning rounds | 1 | see `usage.json` |
+
+Delivery time read from the room logs (first to last seat message): 2 h 02 m, 1 h 43 m, 22 h 52 m and 23 h 43 m, about 50 h 20 m in total. Token totals per seat are in `usage.json`. What the time went on: stages 1 and 2 were one build,
+one review finding, one fix. Stages 3 and 4 spent most of their rounds on the spec's 1-second
+limit at full volume: the plan search over requirement chains is a hard combinatorial problem,
+and the Verifier measured it at the largest sizes the spec states every round until it held.
+Stage 4's job also allowed at most three tuning rounds toward a score goal once the checks passed:
+round 1 raised the estimate on fresh seeds from 62.2 to 65.3 (better on all 12 quarters), round 2
+found nothing better after trying ten variants, and the band stopped there and tagged the best
+passing version.
 
 ## How the factory catches and recovers from bad work
 
-**TODO**: one real example from the submitted run: what the Reviewer or Verifier caught, the
-FIX that went back, and the commit that fixed it.
+**Stage 1: a crash the shipped checks never asked about.** The Developer's first build passed
+every shipped check (8/8 isolated) and the Verifier's 771 own checks. The Reviewer read the
+request path and found that one malformed request target (`//[`, `//a:b@`, `//:99999`) threw an
+uncaught error outside the request guard and killed the whole service (`review/REVIEW-1-1.md`, R1).
+The Lead held the stage, sent one FIX quoting the finding, and the Developer moved URL parsing
+inside the guard and added `stage-1/test/targets.test.js` (commit `c53f4fc`). Round 2 passed with
+REVIEW OK and 834/834 own checks. The shipped checks were green before and after; only the review
+saw it.
+
+**Stage 2: both checkers caught the same UI state.** An empty dashboard token was blocked by the
+browser's own form validation, so the spec's error state never showed and the fleet stayed on
+screen. The Reviewer found it at phone and desktop sizes with screenshots; the Verifier's
+dashboard check failed on it independently. One FIX (`aee8174`), then both passed.
+
+**Stage 3: a performance cliff inside the spec's limits.** The Reviewer showed the requirement
+search was exponential on a 30-package chain (5 s to 26 s, `review/REVIEW-3-1.md`), and the
+Verifier timed plans at the spec's full volume (300 deployments, 3,000 releases) every round:
+1.5 s, then 23 s, then 45 s on harder shapes, then 883 ms. After three strikes the Lead rewrote
+the acceptance criterion more precisely once (AC-3.16a/b/c) instead of re-planning it again, and
+round 4 passed (`36ecd46`). The Reviewer cross-checked the final search against brute force on
+53,923 generated cases.
+
+**Recovering from the first attempt.** See the first-attempt entries below: the checkers once
+tested inputs far past the spec's limits for six rounds. We stopped that run, tightened rule 6,
+and restarted the whole submitted run in a fresh room and repository.
 
 ## What we tried that didn't work
 
@@ -189,9 +223,14 @@ FIX that went back, and the commit that fixed it.
   stage 3 room: "Infrastructure notice only, no new instructions: the Developer's session
   stopped this morning on a network error (API Error: Can't reach the API server, ENOTFOUND)
   and was restarted at 13:55. Carry on per your mandate." It carried no design, verdict or
-  hint; the Lead re-sent its own build order and the stage passed in the next round. This is
-  the only human message in any room besides the four dispatches. What it costs: about 6.7
-  idle hours of stage 3's wall time. What we'd change: a watchdog outside the room that
+  hint; the Lead re-sent its own build order and the stage passed in the next round. The same
+  thing happened once more in stage 4: at about 11:05 CT on 19 December the Developer failed with
+  the same ENOTFOUND error; the seat was restarted and at 11:31 CT the human posted the same
+  kind of notice ("Infrastructure notice only, no new instructions: the Developer's session
+  stopped at about 11:05 on a network error (API Error: Can't reach the API server, ENOTFOUND)
+  and was restarted. Carry on per your mandate."). These two notices are the only human
+  messages in any room besides the four dispatches. What it cost: about 6.7 idle
+  hours of stage 3's wall time and about 25 minutes of stage 4's. What we'd change: a watchdog outside the room that
   restarts a seat's failed turn on its own, so no human message is needed.
 - Toy practice run, stage 4: the Lead sent a FIX before the second verdict arrived, so the fix
   went out in two parts. The Lead now waits for both verdicts and sends one FIX.
