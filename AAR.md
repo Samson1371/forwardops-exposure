@@ -180,3 +180,102 @@ Stage 3 wall clock: 22 h 47 min, about 10 h of it the Developer outage and resen
 - Rulings: 3 (A24, AC-3.16 re-plan, starting-policy timing scope).
 - Chased silences: 1 (Developer, after the session stop; BUILD resent).
 - Non-blocking notes left open, listed in STATUS.md: R-3-4 N1-N3; V-3-4 open points. One is the starting policy on closing fleets at 2.8-3.5 s, non-blocking under the ruling.
+
+---
+
+# Stage 4 job: after-action review
+Job: stage 4 of 4 only, track exposure. Stages 1-3 were frozen at `stage-1-pass` .. `stage-3-pass`.
+
+## Mission
+Build `stage-4/`, a copy of stage 3 extended with:
+- advisory amendments and withdrawals;
+- late exploit flags (`since`);
+- moment-ordered exposures and rule 5 by the day read;
+- late scans up to 14 days back;
+- `known` reads;
+- accepted risk;
+- failed upgrades;
+- import of a stage-3 export;
+- the stage-4 starting policy.
+
+It must pass the shipped stage-4 checks within the stated limits, then use at most 3 tuning rounds to raise OBJ-4.1 toward 70 on every profile.
+
+## Result
+- **Stage 4: passed** at `2513638` (tag `stage-4-pass`, pushed). Folder frozen. `stage-1/`..`stage-3/` unchanged.
+- **Shipped checks** (isolated mode, clean build):
+  - stage 1 8/8, stage 2 12/12, stage 3 6/6, stage 4 6/6;
+  - "claimed stage: 4 on the shipped checks";
+  - repository check: only the room-4.json finding, which the human adds.
+- **Verifier's own checks on `2513638`:**
+  - s4_ac 415 PASS / 0 FAIL / 5 allowed notes (A27, A32);
+  - quiet dense W=50 slots 1000: 0/16 plans >= 1 s, max 821 ms;
+  - full-volume default-policy load 36/0, plans max 792 ms;
+  - import 3.1 s; SIGKILL restart 4.6 s.
+- **OBJ-4.1 on fresh seeds 401-403**, scores for `2513638` vs the checks-pass version `360bdd9`:
+
+  | Profile | 2513638 | 360bdd9 |
+  |---|---|---|
+  | standard | 57.5 | 53.4 |
+  | shared | 69.2 | 66.6 |
+  | staggered | 68.0 | 65.0 |
+  | interrupted | 66.6 | 63.6 |
+  | overall | 65.3 | 62.2 |
+
+  - `2513638` was better on 12/12 quarters, with no zero quarter.
+  - The target of 70 was not reached on any profile.
+
+## Timeline (UTC)
+| Time | Event |
+|---|---|
+| 12-19 03:46 | Job received; stage 4 spec opened |
+| 03:49 | PLAN.md stage 4: AC-4.1..4.24, OBJ-4.1, A25..A31 (`008b9a9`). BUILD (4 parts) to the Developer; PREP to the Reviewer and the Verifier |
+| 03:53 | RULING A27 narrowed (stage-1/2 import scan floor not specified) (`73d9e6a`), from a Reviewer prep note |
+| 04:37 | RULING A32 (`via` from a later-dated release named by a late scan) (`2377881`), from a Verifier prep question |
+| 05:57 | READY at `20d89b2`. CHECK 1 at 05:58 |
+| 06:15-06:49 | Docker engine killed 3 times mid-check. Cause: the Developer's tuning rig killed by port, which hit com.docker.backend. Orders issued: only the Verifier uses Docker; stop the rig by exact PID (confirmed 07:57; leftover PID 51660 stopped 09:26) |
+| 06:16 | REVIEW OK (review/REVIEW-4-1.md) |
+| 12:11 | VERIFY FAIL on AC-4.22 only (verify/VERIFY-4-1.md):<br>- dense W=50 plans 7/16 >= 1 s;<br>- full-volume import 9.6-12.1 s.<br>FIX 1 sent 12:13 |
+| ~17:05 | Developer session stopped on a network error and was restarted. FIX 1 resent in full at 17:32 |
+| 17:41 | READY at `360bdd9`. CHECK 2 at 17:45 |
+| 17:51 | REVIEW OK (review/REVIEW-4-2.md) |
+| 21:12 | VERIFY PASS (verify/VERIFY-4-2.md). Tuning round 1 ordered at 21:15 |
+| 22:40 | TUNING READY 1 at `2513638`. TUNE-CHECK 1 sent |
+| 22:45 | REVIEW OK (review/REVIEW-4-T1.md) |
+| 12-20 01:53 | VERIFY PASS, fresh seeds 401-403 (verify/VERIFY-4-T1.md). Tuning round 2 ordered |
+| 03:16 | Developer: round 2 "no improvement" (every variant within ±0.3 on standard). Tuning stopped. Tagged `2513638` and pushed |
+
+Stage 4 wall clock: 23 h 30 min. The checks were green at 21:12 (17 h 26 min); tuning took the rest.
+
+## What the checks caught
+- **Function held from round 1.** AC-4.1..4.21, 4.23 and 4.24 passed on `20d89b2`. The Reviewer's independent oracle matched every now, `as_of` and `known` field over 30 quarters x 140 steps.
+- **The only failure was AC-4.22 limits:**
+  - dense W=50 plans at 891-1252 ms;
+  - full-volume imports close to or over 10 s.
+
+  FIX 1 closed both with incremental requirement tracking, preparation only when idle, and a faster import. The quiet max became 854 ms and imports 3.6-5.8 s.
+- **Timing verdicts were judged only on quiet rounds.** The Verifier's host snapshots showed rounds that overlapped Reviewer or Developer runs, and those rounds were rerun.
+
+## What worked
+- PREP again surfaced both spec ambiguities (A27, A32) before the first build, as one-message rulings.
+- The AC-3.16b workload families from the stage-3 re-plan carried forward. AC-4.22 was concrete from the start, and stage 4 needed only one FIX.
+- Tuning was disciplined:
+  - fresh seeds reserved for confirmation;
+  - the baseline held byte-unchanged and pinned by a test;
+  - the Reviewer pre-reviewed the tuning diff while the Verifier held the machine.
+- Round 2's clear "no improvement" report saved a round. It showed the remaining loss is slot capacity, not ranking.
+
+## What broke
+- **Machine discipline failed once, badly.** A seat's helper script killed processes by port and took down the Docker engine three times during a check. Its first "nothing running" report was wrong. About 6 h of check time was lost or repeated.
+- **The Developer session outage again left an order undelivered** until the resend (about 30 min this time).
+- **OBJ-4.1 stays below 70.** The standard profile is furthest off (57.5); the target was not met on any profile.
+
+## What to change
+- Make "stop only exact PIDs you recorded; never kill by port or name" part of every seat's prep order. Require each seat to list its own processes by full command line before it reports idle.
+- Give the Verifier a host-load snapshot before every timing round as standard; it settled every noisy-round dispute here.
+- For a slot-capacity-bound objective, aim tuning at what the policy can change, not only at value weights. Run loss attribution before round 1.
+
+## Numbers
+- Check rounds: 2, plus 1 tuning check. FIX orders: 1. Re-plans (three-strikes): 0. Rulings: 2 (A27, A32).
+- Tuning rounds: 2 of 3. Round 1 improved on fresh seeds; round 2 had no candidate.
+- Chased silences: 2 (FIX 1 resent after the Developer restart; rig-stop order chased at 07:06).
+- Non-blocking notes left open, listed in STATUS.md: R-4-1 N1-N4, R-4-2 N1-N3, R-4-T1 N1.

@@ -1,7 +1,7 @@
 # STATUS.md
 Owner: Lead. Updated after every report.
 Started: 2026-12-16 22:38 UTC (stage 1 job); stage 2 job 2026-12-17 04:32 UTC; stage 3 job 2026-12-18 04:17 UTC; stage 4 job 2026-12-19 03:46 UTC   Deadline: none given
-Now: stage 4 tuning round 2 of 3 ordered on 2513638 (round 1 VERIFY PASS + REVIEW OK; best passing version = 2513638, fresh seeds 401-403 mean 65.3 vs 62.2 at 360bdd9). Confirmation seeds for round 2: 501-503.
+Now: stage 4 PASSED at 2513638 (tag stage-4-pass, pushed 2026-12-20 03:16 UTC). Tuning stopped after round 2 (no improvement). AAR.md written; DONE sent.
 
 ## Stages
 | Stage | State | Opened (UTC) | Passed (UTC) | Pass commit | Tag |
@@ -9,13 +9,13 @@ Now: stage 4 tuning round 2 of 3 ordered on 2513638 (round 1 VERIFY PASS + REVIE
 | 1 | passed, folder frozen | 2026-12-16 22:38 | 2026-12-17 00:26 | c53f4fc | stage-1-pass (pushed) |
 | 2 | passed, folder frozen | 2026-12-17 04:32 | 2026-12-17 06:10 | aee8174 | stage-2-pass (pushed) |
 | 3 | passed, folder frozen | 2026-12-18 04:17 | 2026-12-19 03:04 | 36ecd46 | stage-3-pass (pushed) |
-| 4 | checks passed at 360bdd9; tuning | 2026-12-19 03:46 | | | |
+| 4 | passed, folder frozen | 2026-12-19 03:46 | 2026-12-20 03:16 | 2513638 | stage-4-pass (pushed) |
 
 ## Acceptance criteria (current stage)
 | AC | State | Commit | Evidence |
 |---|---|---|---|
-| AC-4.1 .. AC-4.21, AC-4.23, AC-4.24 | pass | 360bdd9 (also 20d89b2) | verify/VERIFY-4-2.md, verify/VERIFY-4-1.md |
-| AC-4.22 | pass at 360bdd9 (fail x1 at 20d89b2: dense W=50 plans; import > 10 s) | 360bdd9 | verify/VERIFY-4-2.md |
+| AC-4.1 .. AC-4.21, AC-4.23, AC-4.24 | pass | 2513638 (also 360bdd9, 20d89b2) | verify/VERIFY-4-T1.md, verify/VERIFY-4-2.md, verify/VERIFY-4-1.md |
+| AC-4.22 | pass at 2513638 and 360bdd9 (fail x1 at 20d89b2: dense W=50 plans; import > 10 s) | 2513638 | verify/VERIFY-4-T1.md, verify/VERIFY-4-2.md |
 | Carried stage-1/2/3 ACs | pass | 360bdd9 | verify/VERIFY-4-2.md |
 | OBJ-4.1 | Verifier seeds 301-303 at 360bdd9: standard 54.2/58.0/49.8, shared 74.7/69.1/66.2, staggered 74.5/68.3/67.5, interrupted 71.5/66.7/62.5 (mean 65.2, min 49.8, no zero). Seeds 201-203 at 20d89b2: standard 53.4, shared 69.4, staggered 69.2, interrupted 66.0 (overall 64.5, no zero). Developer estimate (12 default-size quarters, all audited): standard 53.7/73.8/70.4, shared 66.3/80.9/79.7, staggered 65.9/79.5/77.0, interrupted 62.9/77.5/74.5 | 20d89b2 | READY report |
 
@@ -25,7 +25,7 @@ Now: stage 4 tuning round 2 of 3 ordered on 2513638 (round 1 VERIFY PASS + REVIE
 | Round | Commit | Seeds tuned on | Fresh seeds | Score per profile | Checks still pass |
 |---|---|---|---|---|---|
 | 1 | 2513638 (0.2 value discount: unconfirmed upgrades 14 d, idle teams 4 d; weighted only) | 101-110 (Developer: standard 62.7->66.6, shared 70.3->72.8, staggered 70.2->73.4, interrupted 66.9->69.9, mean 67.5->70.7) | 401-403 (Verifier) | 2513638 / 360bdd9: standard 57.5/53.4, shared 69.2/66.6, staggered 68.0/65.0, interrupted 66.6/63.6; overall 65.3/62.2; better on 12/12 quarters; none reaches 70 | VERIFY PASS (verify/VERIFY-4-T1.md: isolated 8/12/6/6 claimed stage 4; s4_ac 415/0; dense max 821 ms; load 36/0, plans max 792 ms) + REVIEW OK (review/REVIEW-4-T1.md) |
-| 2 | pending | Developer: 101-110, 401-403 allowed | 501-503 reserved | pending | pending |
+| 2 | none (no improvement) | Developer: 101-110 and 401-403; share 0.5/0.1/0.02, likelihood weight, idle-team off, exploit-timing model, low-severity acceptance hazard, lookahead 7/14/21; best variant mean 70.6 vs 70.7 (101-110), 65.4 vs 65.3 (401-403) | 501-503 not run (no candidate) | standard moved <= 0.3 points; remaining loss is slot capacity, not ranking | n/a; tuning stopped under rule (f) |
 
 ## Check rounds
 | Stage | Attempt | Commit | Verifier | Reviewer |
@@ -40,6 +40,7 @@ Now: stage 4 tuning round 2 of 3 ordered on 2513638 (round 1 VERIFY PASS + REVIE
 | 3 | 4 | 36ecd46 | PASS (isolated 8/12/6 claimed 3; s3_ac 499/0; AC-3.16b default plans max 883 ms, W=50 seeds 2-4 842/821/874 ms, closing fleets max 659 ms, starting policy family (1) max 703 ms; AC-3.18 0/50 >= 1 s; OBJ mean 65.9; verify/VERIFY-3-4.md @ e9ffeaf) | OK (no blocking; rule 4 exact, 53,923 fuzz searches x 5 engines agree with brute force; 236 plans equal a fresh planner's; review/REVIEW-3-4.md @ b2f450c) |
 | 4 | 1 | 20d89b2 | FAIL (AC-4.22: dense family (3) W=50 slots 1000 default policy 7/16 plans >= 1 s (891-1252 ms; stage-3 image 903-961 ms, 0/8); full-volume import 9.6-11.7 s default (5/10 >= 10 s), 10.2-12.1 s starting (10/10); all else PASS: isolated 8/12/6/6 claimed 4, s4_ac 415/0, compat s1 828 s2 569 s3 395 dash 33 /0, loads 36/0 both policies, AC-4.23/4.24 pass; OBJ seeds 201-203 means standard 53.4, shared 69.4, staggered 69.2, interrupted 66.0; Docker killed 3x by Developer rig; verify/VERIFY-4-1.md @ 284ca77) | OK (no blocking; independent oracle 30 quarters x 140 steps incl. now/as_of/known all fields match; in-process 123/125, 2 dense-plan timing tests flaky under host load, same on frozen stage-3; review/REVIEW-4-1.md @ e2b0e17) |
 | 4 | 2 | 360bdd9 | PASS (isolated 8/12/6/6 claimed 4; s4_ac 415/0 + 5 allowed notes; quiet dense W=50 16/16 < 1 s max 854 ms (noisy rounds 1160/1126 with Reviewer runs; stage-3 control up to 1492 ms); imports 3.6-5.8 s; default load 36/0 max plan 980 ms; starting load 35/0/3 NOTE; families 0 FAIL; SIGKILL 4.8/5.3 s; compat all 0 FAIL; OBJ seeds 301-303 mean 65.2 min 49.8; verify/VERIFY-4-2.md @ 3f28d8e/bfa068d) | OK (no blocking; rollback = from-scratch rebuild on 40 seeds x 160 steps, all reads equal; dense-plan fuzz 53,923 searches x 5 engines ok; 50/50 in-process; N1 summaryOn walks all records, N2 preparation starved under constant load (each plan prepares itself), N3 requirements.js:85 assert; review/REVIEW-4-2.md @ 8fd0b83) |
+| 4 | T1 (tuning) | 2513638 | PASS (isolated 8/12/6/6 claimed 4; s4_ac 415/0 + 5 notes; quiet dense W=50 0/16 >= 1 s max 821 ms; load 36/0 plans max 792 ms; import 3.1 s; SIGKILL 4.6 s; OBJ seeds 401-403 mean 65.3 vs 62.2 at 360bdd9; verify/VERIFY-4-T1.md @ e986a4d) | OK (rules 3/4 and baseline untouched; review/REVIEW-4-T1.md @ 03e45ff) |
 
 ## Open orders
 | To | What | Commit | Sent (UTC) | Chased |
@@ -50,9 +51,9 @@ Now: stage 4 tuning round 2 of 3 ordered on 2513638 (round 1 VERIFY PASS + REVIE
 | Reviewer + Verifier | CHECK stage 4 attempt 2: REVIEW OK 17:51, VERIFY PASS 21:12 | 360bdd9 | 2026-12-19 17:45 | closed |
 | Developer | TUNING round 1 (commit to stage-4/, pre-check): TUNING READY at 2513638; told to run nothing during TUNE-CHECK 1 | 360bdd9 | 2026-12-19 21:15 | closed |
 | Reviewer + Verifier | TUNE-CHECK 1 (tuned vs 360bdd9, fresh seeds 401-403): REVIEW OK 22:45 at 03e45ff; VERIFY PASS at e986a4d | 2513638 | 2026-12-19 22:40 | closed |
-| Developer | TUNING round 2 (standard profile first; fix_by outside upgrade windows; Reviewer T1 N1 idleTeams) | 2513638 | 2026-12-20 01:53 | |
+| Developer | TUNING round 2 (standard profile first; fix_by outside upgrade windows; Reviewer T1 N1 idleTeams): 03:16 "no improvement", nothing committed, nothing running | 2513638 | 2026-12-20 01:53 | closed |
 | Developer | PREP tuning round 1: TUNING READY 07:56 (tmp-dev/tune, weighted only: unreported-upgrade and idle-team discounts; 6 new tests; in-process seeds 101-106 means standard 68.3, shared 73.7, staggered 73.6, interrupted 70.5); held until verdict | 20d89b2 | 2026-12-19 06:01 | closed |
-| All seats | ORDER: nobody but the Verifier touches Docker/WSL until the verdict | | 2026-12-19 06:36 | |
+| All seats | ORDER: nobody but the Verifier touches Docker/WSL until the verdict | | 2026-12-19 06:36 | closed (verdicts in) |
 | Reviewer | PREP REVIEW tuning round 1: DONE 09:15 at dba04b1, no blocking; N1 confirm-by-scan rule, N2 fresh seeds, N3 LF (forwarded to Developer) | tmp-dev/tune | 2026-12-19 09:14 | closed |
 | Developer | ORDER: stop idle rig server PID 51660 (18081) and any other own process; watcher logged rig sweeps 01:21-01:54 local and port-kill at 01:15/01:38/01:46 local overlapping the default-policy load (load still passed) | | 2026-12-19 09:25 | 09:26 stopped 51660 (+ parent 81236); full command-line listing shows nothing else; 07:57 report was wrong (filter failed) | closed |
 | Developer | ORDER: stop tuning rig by exact PID, remove port-based kill, nothing heavy until verdict; confirm 'rig stopped' | | 2026-12-19 06:55 | 07:06 chased; 07:57 confirmed: nothing running, svc.sh now kills only its recorded PID, no other kill-by-port/name script | closed |
