@@ -1,0 +1,42 @@
+product folders at HEAD == 25136389e4e2a5bfdfc713e57aa4ed6657777198
+ stage-4/RUN.md                           |   7 ++
+ stage-4/src/policy.js                    |  94 +++++++++++++++++++++++-
+ stage-4/test/unreported-upgrades.test.js | 121 +++++++++++++++++++++++++++++++
+ 3 files changed, 219 insertions(+), 3 deletions(-)
+images df-verify-stage-4:2513638 df-verify-stage-4:360bdd9 df-verify-stage-3:36ecd46 df-verify-stage-2:aee8174 df-verify-stage-1:c53f4fc  17:02:51
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+healthy after 2.079931780 s
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (52) Empty reply from server
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+healthy after 2.487992331 s
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+healthy after 1.361191228 s
+curl: (56) Recv failure: Connection reset by peer
+healthy after .321698045 s
+curl: (56) Recv failure: Connection reset by peer
+healthy after .335000454 s
+2 selftest exit 0
+2 s4_ac exit 0  17:03:55
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+healthy after 1.386445795 s
+4 s4_load exit 0  18:34:08
+5 s4_obj tuned exit 0  19:12:02
+5 s4_obj base exit 0  19:49:29

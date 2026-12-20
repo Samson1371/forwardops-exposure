@@ -1,0 +1,34 @@
+product folders at HEAD == 25136389e4e2a5bfdfc713e57aa4ed6657777198
+ stage-4/RUN.md                           |   7 ++
+ stage-4/src/policy.js                    |  94 +++++++++++++++++++++++-
+ stage-4/test/unreported-upgrades.test.js | 121 +++++++++++++++++++++++++++++++
+ 3 files changed, 219 insertions(+), 3 deletions(-)
+images df-verify-stage-4:2513638 df-verify-stage-4:360bdd9 df-verify-stage-3:36ecd46 df-verify-stage-2:aee8174 df-verify-stage-1:c53f4fc  16:44:44
+1 harness isolated exit 0  16:45:39
+1 repository check exit 1  16:45:54
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+healthy after 1.337942575 s
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+healthy after 1.577544009 s
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+curl: (56) Recv failure: Connection reset by peer
+healthy after 1.624039703 s
+curl: (56) Recv failure: Connection reset by peer
+healthy after .273621178 s
+curl: (56) Recv failure: Connection reset by peer
+healthy after .322727200 s
+2 selftest exit 1
+2 s4_ac exit 1  16:46:03
