@@ -1,7 +1,7 @@
 # STATUS.md
 Owner: Lead. Updated after every report.
 Started: 2026-12-16 22:38 UTC (stage 1 job); stage 2 job 2026-12-17 04:32 UTC; stage 3 job 2026-12-18 04:17 UTC; stage 4 job 2026-12-19 03:46 UTC   Deadline: none given
-Now: stage 4 tuning round 1: TUNE-CHECK 1 at 2513638 (REVIEW OK 22:45 at 03e45ff), waiting on the Verifier (VERIFY-4-T1, fresh seeds 401-403 vs 360bdd9). Tag stage-4-pass goes on the best passing version after tuning (360bdd9 is the fallback).
+Now: stage 4 tuning round 2 of 3 ordered on 2513638 (round 1 VERIFY PASS + REVIEW OK; best passing version = 2513638, fresh seeds 401-403 mean 65.3 vs 62.2 at 360bdd9). Confirmation seeds for round 2: 501-503.
 
 ## Stages
 | Stage | State | Opened (UTC) | Passed (UTC) | Pass commit | Tag |
@@ -24,7 +24,8 @@ Now: stage 4 tuning round 1: TUNE-CHECK 1 at 2513638 (REVIEW OK 22:45 at 03e45ff
 ## Tuning rounds (stage 4, max 3)
 | Round | Commit | Seeds tuned on | Fresh seeds | Score per profile | Checks still pass |
 |---|---|---|---|---|---|
-| 1 | 2513638 (0.2 value discount: unconfirmed upgrades 14 d, idle teams 4 d; weighted only) | 101-110 (Developer: standard 62.7->66.6, shared 70.3->72.8, staggered 70.2->73.4, interrupted 66.9->69.9, mean 67.5->70.7) | 401-403 pending (Verifier) | pending | REVIEW OK (review/REVIEW-4-T1.md); VERIFY pending |
+| 1 | 2513638 (0.2 value discount: unconfirmed upgrades 14 d, idle teams 4 d; weighted only) | 101-110 (Developer: standard 62.7->66.6, shared 70.3->72.8, staggered 70.2->73.4, interrupted 66.9->69.9, mean 67.5->70.7) | 401-403 (Verifier) | 2513638 / 360bdd9: standard 57.5/53.4, shared 69.2/66.6, staggered 68.0/65.0, interrupted 66.6/63.6; overall 65.3/62.2; better on 12/12 quarters; none reaches 70 | VERIFY PASS (verify/VERIFY-4-T1.md: isolated 8/12/6/6 claimed stage 4; s4_ac 415/0; dense max 821 ms; load 36/0, plans max 792 ms) + REVIEW OK (review/REVIEW-4-T1.md) |
+| 2 | pending | Developer: 101-110, 401-403 allowed | 501-503 reserved | pending | pending |
 
 ## Check rounds
 | Stage | Attempt | Commit | Verifier | Reviewer |
@@ -48,7 +49,8 @@ Now: stage 4 tuning round 1: TUNE-CHECK 1 at 2513638 (REVIEW OK 22:45 at 03e45ff
 | Developer | FIX stage 4 attempt 1 (AC-4.22 dense plans, import time); cleared to use the machine | 20d89b2 | 2026-12-19 12:13 | 17:32 resent after Developer session restart; READY 17:41 at 360bdd9 (dense W=50 max 842 ms; import 3.1-4.0 s; SIGKILL restart 4.6-4.8 s; slowest write 603 ms) | closed |
 | Reviewer + Verifier | CHECK stage 4 attempt 2: REVIEW OK 17:51, VERIFY PASS 21:12 | 360bdd9 | 2026-12-19 17:45 | closed |
 | Developer | TUNING round 1 (commit to stage-4/, pre-check): TUNING READY at 2513638; told to run nothing during TUNE-CHECK 1 | 360bdd9 | 2026-12-19 21:15 | closed |
-| Reviewer + Verifier | TUNE-CHECK 1 (tuned vs 360bdd9, fresh seeds 401-403): REVIEW OK 22:45 at 03e45ff; VERIFY pending | 2513638 | 2026-12-19 22:40 | |
+| Reviewer + Verifier | TUNE-CHECK 1 (tuned vs 360bdd9, fresh seeds 401-403): REVIEW OK 22:45 at 03e45ff; VERIFY PASS at e986a4d | 2513638 | 2026-12-19 22:40 | closed |
+| Developer | TUNING round 2 (standard profile first; fix_by outside upgrade windows; Reviewer T1 N1 idleTeams) | 2513638 | 2026-12-20 01:53 | |
 | Developer | PREP tuning round 1: TUNING READY 07:56 (tmp-dev/tune, weighted only: unreported-upgrade and idle-team discounts; 6 new tests; in-process seeds 101-106 means standard 68.3, shared 73.7, staggered 73.6, interrupted 70.5); held until verdict | 20d89b2 | 2026-12-19 06:01 | closed |
 | All seats | ORDER: nobody but the Verifier touches Docker/WSL until the verdict | | 2026-12-19 06:36 | |
 | Reviewer | PREP REVIEW tuning round 1: DONE 09:15 at dba04b1, no blocking; N1 confirm-by-scan rule, N2 fresh seeds, N3 LF (forwarded to Developer) | tmp-dev/tune | 2026-12-19 09:14 | closed |
@@ -61,6 +63,7 @@ Closed stage 3 orders: CHECK 4 (sent 00:44; REVIEW OK 00:59, VERIFY PASS 03:04).
 Closed earlier orders: stages 1 and 2, all answered within 20 min.
 
 ## Non-blocking review notes
+- R-4-T1 N1: stage-4/src/policy.js idleTeams discounts every deployment of a team for up to 4 days after one ignored plan, overdue exposures included (value choice; rule 4 still fills). Passed to tuning round 2.
 Stage 4 R-4-2: N1 state.js summaryOn walks every record per as_of/known request (carried R-4-1 N1); N2 server.js:82 under constant load preparation never runs and each plan prepares itself; N3 requirements.js:85 Breaks relies on one upgrade per level and fixed `planned` (assert/comment at searchUpgradeSet).
 Stage 4: R-4-1 N1 state.js:534 as_of/known summaries walk every record per request (slowest 178 ms; s4 load decides; cache each (as_of, known) once highest > known); N2 state.js:359 dep.archives keeps a full record list per late scan, unbounded (fine at stated volume, ~300 MB heap); N3 test/requirement-dense.test.js:111 wall-clock 1 s asserts flake under parallel load; N4 Dockerfile:9 copies test/ into the image.
 Stage 1 (stage-1/ frozen):
